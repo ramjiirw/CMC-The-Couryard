@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.00 -- 30 Nov 2026, 14:36
+<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.01 -- 8 Dec 2026, 18:30
+     Build 1.01: Budget vs Actual report. (1) The page remembers which years it
+     has already asked the server for -- including a year with no transactions
+     yet, such as 2027 -- so it doesn't ask again while the page stays open.
+     (2) When the year shown has no income or expenditure transactions, the
+     Show/Hide Actual button is hidden and the report shows its budget-only
+     layout. The button comes back as soon as that year has a transaction.
+     Your Show/Hide choice is kept for years that do have actuals. Goes with
+     code.gs Build 1.22 (empty years come back instantly). Nothing else changed.
      Build 1.00: first build to carry a number. Income & Expenditure (on-screen
      tracker and the printable report): under Cottages Bio Filter Payments
      Recharge, "General" is replaced by one line per payment -- date, the
@@ -1103,8 +1111,8 @@
   /* Build number and date -- shown when the mouse rests on the logo, so you can
      tell at a glance whether the browser has picked up the latest version. */
   var PAGE_FILE  = 'fin_managementcharge.html';
-  var PAGE_BUILD = '1.00';
-  var PAGE_DATE  = '30 Nov 2026, 14:36';
+  var PAGE_BUILD = '1.01';
+  var PAGE_DATE  = '8 Dec 2026, 18:30';
   (function() {
     var logo = document.querySelector('.header-brand img');
     if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -5217,6 +5225,30 @@
   var bvaReportYear = currentYear;
   var bvaOpenGroups = {};
   var bvaHideActuals = false;
+  // Build 1.01: bvaUserHideActuals is the choice made with the Show/Hide Actual
+  // button. bvaHideActuals (above) is what the report actually uses -- it is
+  // also on when the year has no income or expenditure transactions yet.
+  var bvaUserHideActuals = false;
+  // Build 1.01: years already asked for from the server while this page is
+  // open, including years that came back with no transactions.
+  var bvaFetchedYears = {};
+
+  // True when the year has at least one income (I-) or expenditure (E-) transaction.
+  function bvaYearHasActuals(year) {
+    if (!finSummaryData || !finSummaryData.transactions) return false;
+    return finSummaryData.transactions.some(function(t) {
+      return t.year === year && t.category &&
+             (t.category.indexOf('I-') === 0 || t.category.indexOf('E-') === 0);
+    });
+  }
+
+  // True when the page still needs to ask the server for this year's transactions.
+  function bvaYearNeedsFetch(year) {
+    if (bvaFetchedYears[year]) return false;
+    if (finSummaryData && finSummaryData.transactions &&
+        finSummaryData.transactions.some(function(t){ return t.year === year; })) return false;
+    return true;
+  }
 
   function bvaFmt(n) {
     if (!n) return '—';
@@ -5302,13 +5334,14 @@
     }
 
     // Ensure actual data for this year
-    if (!finSummaryData || !finSummaryData.transactions.some(function(t){ return t.year === bvaReportYear; })) {
+    if (bvaYearNeedsFetch(bvaReportYear)) {
       try {
         var res2 = await fetch(SCRIPT_URL + '?action=readFinanceSummary&year=' + bvaReportYear);
         var json2 = await res2.json();
         if (json2.status === 'ok') {
           if (!finSummaryData) finSummaryData = { status: 'ok', transactions: [] };
           finSummaryData.transactions = (finSummaryData.transactions || []).concat(json2.transactions || []);
+          bvaFetchedYears[bvaReportYear] = true; // Build 1.01: don't ask again
         }
       } catch(e) {}
     }
@@ -5504,13 +5537,22 @@
   }
 
   function bvaToggleActuals() {
-    bvaHideActuals = !bvaHideActuals;
-    var btn = document.getElementById('bva-hide-actuals-btn');
-    if (btn) btn.textContent = bvaHideActuals ? 'Show Actual' : 'Hide Actual';
+    bvaUserHideActuals = !bvaUserHideActuals; // Build 1.01: the button sets the user's choice
     renderBVAReport();
   }
 
   function renderBVAReport() {
+    // Build 1.01: a year with no income or expenditure yet always shows the
+    // budget-only layout and hides the Show/Hide Actual button. Otherwise the
+    // report follows the button, and the button shows as before.
+    var bvaHasActuals = bvaYearHasActuals(bvaReportYear);
+    bvaHideActuals = bvaUserHideActuals || !bvaHasActuals;
+    var bvaActBtn = document.getElementById('bva-hide-actuals-btn');
+    if (bvaActBtn) {
+      bvaActBtn.style.display = bvaHasActuals ? '' : 'none';
+      bvaActBtn.textContent = bvaUserHideActuals ? 'Show Actual' : 'Hide Actual';
+    }
+
     var budgetMap = bvaGetBudgetForYear(bvaReportYear);
     var actualMap = bvaGetActualForYear(bvaReportYear);
     var now = new Date();
@@ -5935,7 +5977,7 @@
     if (enabledYears.indexOf(y) === -1) return;
     bvaReportYear = y;
 
-    var needsFetch = !finSummaryData || !finSummaryData.transactions.some(function(t){ return t.year === y; });
+    var needsFetch = bvaYearNeedsFetch(y); // Build 1.01: also remembers years with no transactions
     var lo = document.getElementById('bva-loading-overlay');
     var lt = document.getElementById('bva-loading-text');
     if (needsFetch) {
@@ -5949,6 +5991,7 @@
         if (json.status === 'ok') {
           if (!finSummaryData) finSummaryData = { status: 'ok', transactions: [] };
           finSummaryData.transactions = (finSummaryData.transactions || []).concat(json.transactions || []);
+          bvaFetchedYears[y] = true; // Build 1.01: don't ask again
         }
       } catch(e) {}
       if (lo) lo.style.display = 'none';
