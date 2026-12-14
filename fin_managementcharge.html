@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.01 -- 8 Dec 2026, 18:30
+<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.02 -- 14 Dec 2026, 17:06
+     Build 1.02: report year dropdowns always open on the latest year in their
+     list. (1) Budget vs Actual: opens on the latest enabled budget year and
+     lists the years newest first. (2) Bio Filter Cottages report: opens on the
+     latest year in its list. (3) Income & Expenditure report: opens on the
+     latest year in its list (the current year). In all three an earlier year
+     can still be picked while the report is open, but the next time the report
+     is opened it goes back to the latest year. No code.gs change. Nothing else
+     changed.
      Build 1.01: Budget vs Actual report. (1) The page remembers which years it
      has already asked the server for -- including a year with no transactions
      yet, such as 2027 -- so it doesn't ask again while the page stays open.
@@ -1111,8 +1119,8 @@
   /* Build number and date -- shown when the mouse rests on the logo, so you can
      tell at a glance whether the browser has picked up the latest version. */
   var PAGE_FILE  = 'fin_managementcharge.html';
-  var PAGE_BUILD = '1.01';
-  var PAGE_DATE  = '8 Dec 2026, 18:30';
+  var PAGE_BUILD = '1.02';
+  var PAGE_DATE  = '14 Dec 2026, 17:06';
   (function() {
     var logo = document.querySelector('.header-brand img');
     if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -3922,8 +3930,12 @@
 
   var ietReportYear = currentYear;
 
-  function openIETReport() {
+  // Build 1.02: opening the report from its button always starts on the latest
+  // year in the list (the current year). Changing year from the report's own
+  // dropdown calls this with keepYear = true so the chosen year is kept.
+  function openIETReport(keepYear) {
     if (!finSummaryData) { alert('Data is still loading, please try again in a moment.'); return; }
+    if (keepYear !== true) ietReportYear = currentYear;
     var txns    = (finSummaryData.transactions || []).filter(function(t){ return t.year === ietReportYear; });
     var incTxns = txns.filter(function(t){ return t.category.startsWith('I-'); });
     var expTxns = txns.filter(function(t){ return t.category.startsWith('E-'); });
@@ -4032,9 +4044,9 @@
         }
       } catch(e) {}
       if (lo) lo.style.display = 'none';
-      openIETReport();
+      openIETReport(true);
     } else {
-      openIETReport();
+      openIETReport(true);
       setTimeout(function(){
         var meta = document.getElementById('rpt-meta');
         if (meta) {
@@ -5328,10 +5340,10 @@
     var enabledYears = (bvaData && bvaData.years) ? bvaData.years : [];
     if (enabledYears.length === 0) return;
 
-    // Default to most recent enabled year
-    if (enabledYears.indexOf(bvaReportYear) === -1) {
-      bvaReportYear = enabledYears[0];
-    }
+    // Build 1.02: always open on the latest enabled year (newest first), even if
+    // an earlier year was chosen the last time the report was open.
+    var bvaYearsNewestFirst = enabledYears.slice().sort(function(a, b){ return b - a; });
+    bvaReportYear = bvaYearsNewestFirst[0];
 
     // Ensure actual data for this year
     if (bvaYearNeedsFetch(bvaReportYear)) {
@@ -5353,12 +5365,8 @@
     var sel = document.getElementById('bva-rpt-year-select');
     if (sel) {
       sel.innerHTML = '';
-      var enabledYears = (bvaData && bvaData.years) ? bvaData.years : [currentYear];
-      // Default to most recent enabled year
-      if (enabledYears.indexOf(bvaReportYear) === -1 && enabledYears.length > 0) {
-        bvaReportYear = enabledYears[0];
-      }
-      enabledYears.forEach(function(y) {
+      // Build 1.02: list the years newest first.
+      bvaYearsNewestFirst.forEach(function(y) {
         var o = document.createElement('option');
         o.value = y; o.textContent = y;
         o.style.background = '#4a5e3a'; o.style.color = '#fff';
@@ -5412,7 +5420,8 @@
       if (cs) cs.style.display = '';
       return;
     }
-    if (ys.indexOf(bioReportYear) === -1) bioReportYear = ys[0];
+    // Build 1.02: always open on the latest year in the list.
+    bioReportYear = ys[0];
 
     var sel = document.getElementById('bio-rpt-year-select');
     if (sel) {
