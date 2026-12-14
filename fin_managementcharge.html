@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.03 -- 14 Dec 2026, 17:31
+<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.04 -- 14 Dec 2026, 17:44
+     Build 1.04: Income & Expenditure Summary and Budget vs Actual Summary --
+     in the Reserve Movements (non-operating) section, each line now has a
+     short note showing when the money was moved, e.g. "Moved on 05/05/2026".
+     The dates come from the R-Transfer row(s) in cmcfinances. No code.gs
+     change. Nothing else changed.
      Build 1.03: Income & Expenditure Summary and Budget vs Actual Summary --
      under the transfer to sinking fund line, a short note now shows when the
      money was moved, e.g. "Moved to Sinking Fund Account on 14/12/2026". The
@@ -1126,8 +1131,8 @@
   /* Build number and date -- shown when the mouse rests on the logo, so you can
      tell at a glance whether the browser has picked up the latest version. */
   var PAGE_FILE  = 'fin_managementcharge.html';
-  var PAGE_BUILD = '1.03';
-  var PAGE_DATE  = '14 Dec 2026, 17:31';
+  var PAGE_BUILD = '1.04';
+  var PAGE_DATE  = '14 Dec 2026, 17:44';
   (function() {
     var logo = document.querySelector('.header-brand img');
     if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -3940,7 +3945,8 @@
   // Build 1.03: turns the dates of sinking fund transfers into a short note,
   // e.g. "Moved to Sinking Fund Account on 14/06/2026 and 14/12/2026".
   // Dates arrive as dd/mm/yyyy and are listed oldest first.
-  function sinkingTransferNote(dates) {
+  // Build 1.04: optional lead text, e.g. 'Moved on ' for reserve movements.
+  function sinkingTransferNote(dates, lead) {
     var list = (dates || []).filter(function(d){ return d; });
     if (!list.length) return '';
     function key(d) { var p = String(d).split('/'); return (p[2] || '') + (p[1] || '') + (p[0] || ''); }
@@ -3948,7 +3954,7 @@
     list.sort(function(a, b){ return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0; });
     var txt = list.length === 1 ? list[0]
             : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
-    return 'Moved to Sinking Fund Account on ' + txt;
+    return (lead || 'Moved to Sinking Fund Account on ') + txt;
   }
 
   // Build 1.02: opening the report from its button always starts on the latest
@@ -3987,12 +3993,14 @@
         var isTo   = t.category.indexOf('R-Transfer to')   === 0;
         if (isTo) {
           rptReserveOut += t.amtOut || 0;
-          if (!rptReserveByCategory[t.category]) rptReserveByCategory[t.category] = { direction: 'out', amount: 0 };
+          if (!rptReserveByCategory[t.category]) rptReserveByCategory[t.category] = { direction: 'out', amount: 0, dates: [] };
           rptReserveByCategory[t.category].amount += t.amtOut || 0;
+          if ((t.amtOut || 0) > 0) rptReserveByCategory[t.category].dates.push(t.date); // Build 1.04
         } else if (isFrom) {
           rptReserveIn += t.amtIn || 0;
-          if (!rptReserveByCategory[t.category]) rptReserveByCategory[t.category] = { direction: 'in', amount: 0 };
+          if (!rptReserveByCategory[t.category]) rptReserveByCategory[t.category] = { direction: 'in', amount: 0, dates: [] };
           rptReserveByCategory[t.category].amount += t.amtIn || 0;
+          if ((t.amtIn || 0) > 0) rptReserveByCategory[t.category].dates.push(t.date); // Build 1.04
         }
       });
 
@@ -4326,8 +4334,12 @@
       rptReserveCatNames.forEach(function(cat) {
         var entry = DATA.reserveByCategory[cat];
         var displayName = cat.replace(/^R-/, '');
+        // Build 1.04: note under the label showing when the money was moved
+        var rptMovedNote = sinkingTransferNote(entry.dates, 'Moved on ');
         h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 1.5rem;border-top:1px solid rgba(0,0,0,0.08);">'
-           + '<span class="rpt-net-label" style="color:#6b5f52;">' + displayName + '</span>'
+           + '<span><span class="rpt-net-label" style="color:#6b5f52;">' + displayName + '</span>'
+           + (rptMovedNote ? '<span style="display:block;font-size:14px;color:#6b5f52;font-style:italic;margin-top:3px;">' + rptMovedNote + '</span>' : '')
+           + '</span>'
            + '<span style="font-size:1.2rem;font-weight:700;color:#6b5f52;">' + fmt(entry.amount) + '</span>'
            + '</div>';
       });
@@ -5742,12 +5754,14 @@
         var isTo   = t.category.indexOf('R-Transfer to')   === 0;
         if (isTo) {
           reserveOutActual += t.amtOut || 0;
-          if (!reserveByCategory[t.category]) reserveByCategory[t.category] = { direction: 'out', amount: 0 };
+          if (!reserveByCategory[t.category]) reserveByCategory[t.category] = { direction: 'out', amount: 0, dates: [] };
           reserveByCategory[t.category].amount += t.amtOut || 0;
+          if ((t.amtOut || 0) > 0) reserveByCategory[t.category].dates.push(t.date); // Build 1.04
         } else if (isFrom) {
           reserveInActual += t.amtIn || 0;
-          if (!reserveByCategory[t.category]) reserveByCategory[t.category] = { direction: 'in', amount: 0 };
+          if (!reserveByCategory[t.category]) reserveByCategory[t.category] = { direction: 'in', amount: 0, dates: [] };
           reserveByCategory[t.category].amount += t.amtIn || 0;
+          if ((t.amtIn || 0) > 0) reserveByCategory[t.category].dates.push(t.date); // Build 1.04
         }
       });
     }
@@ -5914,8 +5928,12 @@
       reserveCatNames.forEach(function(cat) {
         var entry = reserveByCategory[cat];
         var displayName = cat.replace(/^R-/, '');
+        // Build 1.04: note under the label showing when the money was moved
+        var bvaMovedNote = sinkingTransferNote(entry.dates, 'Moved on ');
         h += '<div class="bva-sum-row">';
-        h += '<div class="bva-sum-label">' + displayName + '</div>';
+        h += '<div class="bva-sum-label">' + displayName
+           + (bvaMovedNote ? '<div style="font-size:14px;font-weight:400;color:#6b5f52;font-style:italic;margin-top:3px;">' + bvaMovedNote + '</div>' : '')
+           + '</div>';
         h += '<div class="bva-sum-cols">';
         h += '<div class="bva-scol bva-budget-val">&mdash;</div>';
         h += '<div class="bva-scol" style="color:#6b5f52;font-weight:700;">' + bvaFmt(entry.amount) + '</div>';
