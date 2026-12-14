@@ -1,5 +1,12 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.02 -- 14 Dec 2026, 17:06
+<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.03 -- 14 Dec 2026, 17:31
+     Build 1.03: Income & Expenditure Summary and Budget vs Actual Summary --
+     under the transfer to sinking fund line, a short note now shows when the
+     money was moved, e.g. "Moved to Sinking Fund Account on 14/12/2026". The
+     date(s) come from the T-Transfer to Sinking Fund row(s) in cmcfinances.
+     The note only appears once a transfer has been made (and on Budget vs
+     Actual only when the Actual column is showing). No code.gs change.
+     Nothing else changed.
      Build 1.02: report year dropdowns always open on the latest year in their
      list. (1) Budget vs Actual: opens on the latest enabled budget year and
      lists the years newest first. (2) Bio Filter Cottages report: opens on the
@@ -1119,8 +1126,8 @@
   /* Build number and date -- shown when the mouse rests on the logo, so you can
      tell at a glance whether the browser has picked up the latest version. */
   var PAGE_FILE  = 'fin_managementcharge.html';
-  var PAGE_BUILD = '1.02';
-  var PAGE_DATE  = '14 Dec 2026, 17:06';
+  var PAGE_BUILD = '1.03';
+  var PAGE_DATE  = '14 Dec 2026, 17:31';
   (function() {
     var logo = document.querySelector('.header-brand img');
     if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -3930,6 +3937,20 @@
 
   var ietReportYear = currentYear;
 
+  // Build 1.03: turns the dates of sinking fund transfers into a short note,
+  // e.g. "Moved to Sinking Fund Account on 14/06/2026 and 14/12/2026".
+  // Dates arrive as dd/mm/yyyy and are listed oldest first.
+  function sinkingTransferNote(dates) {
+    var list = (dates || []).filter(function(d){ return d; });
+    if (!list.length) return '';
+    function key(d) { var p = String(d).split('/'); return (p[2] || '') + (p[1] || '') + (p[0] || ''); }
+    list = list.filter(function(d, i){ return list.indexOf(d) === i; });
+    list.sort(function(a, b){ return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0; });
+    var txt = list.length === 1 ? list[0]
+            : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+    return 'Moved to Sinking Fund Account on ' + txt;
+  }
+
   // Build 1.02: opening the report from its button always starts on the latest
   // year in the list (the current year). Changing year from the report's own
   // dropdown calls this with keepYear = true so the chosen year is kept.
@@ -3954,6 +3975,8 @@
       var ns = '';
       var transferT = (allTxns || []).filter(function(t){ return t.category === 'T-Transfer to Sinking Fund'; });
       var transferAmt = transferT.reduce(function(s,t){ return s + t.amtOut; }, 0);
+      // Build 1.03: dates the transfer(s) were made, for the note under the line
+      var transferNote = sinkingTransferNote(transferT.map(function(t){ return t.date; }));
 
       // Reserve movements (R-) for the print/report view — same logic as screen view
       var rptReserveOut = 0, rptReserveIn = 0;
@@ -3973,7 +3996,7 @@
         }
       });
 
-      var DATA = { year: ietReportYear, generated: generated, netColor: nc, netLabel: nl, netSign: ns, totalInc: ti, totalExp: te, net: n, transferAmt: transferAmt, incTxns: incT, expTxns: expT, incGroups: INCOME_GROUPS, expGroups: EXPENSE_GROUPS, reserveOut: rptReserveOut, reserveIn: rptReserveIn, reserveByCategory: rptReserveByCategory, directorsNote: (bvaData && bvaData.notes && bvaData.notes[ietReportYear]) ? String(bvaData.notes[ietReportYear]).trim() : '' };
+      var DATA = { year: ietReportYear, generated: generated, netColor: nc, netLabel: nl, netSign: ns, totalInc: ti, totalExp: te, net: n, transferAmt: transferAmt, transferNote: transferNote, incTxns: incT, expTxns: expT, incGroups: INCOME_GROUPS, expGroups: EXPENSE_GROUPS, reserveOut: rptReserveOut, reserveIn: rptReserveIn, reserveByCategory: rptReserveByCategory, directorsNote: (bvaData && bvaData.notes && bvaData.notes[ietReportYear]) ? String(bvaData.notes[ietReportYear]).trim() : '' };
       var content = document.getElementById('iet-report-overlay-content');
       rptOG = {}; rptOD = {}; rptDnOpen = false; rptDATA = DATA;
       if (content) content.innerHTML = buildIETReportContent(DATA);
@@ -4266,8 +4289,11 @@
 
     if (DATA.transferAmt > 0) {
       var retained = DATA.net - DATA.transferAmt;
+      // Build 1.03: note under the label showing when the money was moved
       h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 1.5rem;border-top:1px solid rgba(0,0,0,0.08);">'
-         + '<span class="rpt-net-label">Transfer to Sinking Fund</span>'
+         + '<span><span class="rpt-net-label">Transfer to Sinking Fund</span>'
+         + (DATA.transferNote ? '<span style="display:block;font-size:14px;color:#6b5f52;font-style:italic;margin-top:3px;">' + DATA.transferNote + '</span>' : '')
+         + '</span>'
          + '<span style="font-size:1.2rem;font-weight:700;color:#6b5f52;">' + fmt(DATA.transferAmt) + '</span>'
          + '</div>';
       h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:0.85rem 1.5rem;border-top:3px solid #b8ad9e;background:rgba(0,0,0,0.05);">'
@@ -5690,13 +5716,18 @@
 
     // Transfer budget from B- rows in cmcbudget, actual from T- rows in finSummaryData directly
     var transferBudget = 0, transferActual = 0;
+    var transferDates = []; // Build 1.03: dates the money was moved, for the note
     tCats.forEach(function(cat) { transferBudget += budgetMap[cat] || 0; });
     if (finSummaryData && finSummaryData.transactions) {
       finSummaryData.transactions.forEach(function(t) {
         if (t.year !== bvaReportYear) return;
-        if (t.category.startsWith('T-')) transferActual += t.amtOut || 0;
+        if (t.category.startsWith('T-')) {
+          transferActual += t.amtOut || 0;
+          if ((t.amtOut || 0) > 0) transferDates.push(t.date);
+        }
       });
     }
+    var transferNote = sinkingTransferNote(transferDates);
 
     // Reserve movements (R-) — non-operating transfers between CMC's own accounts.
     // Direction-aware: "to" sums amtOut (leaving current), "from" sums amtIn (returning to current).
@@ -5834,7 +5865,10 @@
     var rVar = retainedActual - retainedBudget;
     h += '<div>';
     h += '<div class="bva-sum-row">';
-    h += '<div class="bva-sum-label">Planned Transfer to Sinking Fund</div>';
+    // Build 1.03: note under the label showing when the money was moved
+    h += '<div class="bva-sum-label">Planned Transfer to Sinking Fund'
+       + ((!bvaHideActuals && transferNote) ? '<div style="font-size:14px;font-weight:400;color:#6b5f52;font-style:italic;margin-top:3px;">' + transferNote + '</div>' : '')
+       + '</div>';
     h += '<div class="bva-sum-cols">';
     h += '<div class="bva-scol bva-budget-val">' + bvaFmt(transferBudget) + '</div>';
     if (!bvaHideActuals) h += '<div class="bva-scol" style="color:#6b5f52;font-weight:700;">' + (transferActual ? bvaFmt(transferActual) : '£0.00') + '</div>';
