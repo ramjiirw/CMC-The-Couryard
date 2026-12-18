@@ -1,5 +1,12 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.21 -- 18 Dec 2026, 17:50
+<!-- CMC The Courtyard -- admin.html -- Build 1.22 -- 18 Dec 2026, 19:30
+     Build 1.22: new Finance panel "Management Charge" (needs code.gs Build 1.25).
+     Set next year's charge (Save amount writes it to cmcfinancesettings and SIP
+     Q17), the send date (Schedule / Pause / Resume), preview all 14 invoices and
+     Send now. Shows the status (Not scheduled / Scheduled / Paused / Sent) and the
+     list of properties and who each invoice goes to. Email Reference: rows and
+     body text for the Management Charge Invoice, Director Summary and Heads-up;
+     Send History: the two new types. Nothing else changed.
      Build 1.21: Farmhouse Rent reminders (code.gs Build 1.24). Email Reference
      table gains "Farmhouse Rent Reminder - January" (1 February) and "- June"
      (1 July) rows; the Email body text list gains Farmhouse Rent Reminder --
@@ -1285,6 +1292,7 @@
       <div class="sidebar-label">Bio Filter</div>
       <div class="sidebar-link" data-panel="biofilter" id="nav-biofilter">&#127969; RLF Cottages</div>
       <div class="sidebar-label">Finance</div>
+      <div class="sidebar-link" data-panel="mcinvoice" id="nav-mcinvoice">&#128183; Management Charge</div>
       <div class="sidebar-link" data-panel="categoryref" id="nav-categoryref">&#128181; Category Reference</div>
       <div class="sidebar-label">SIP</div>
       <div class="sidebar-link" data-panel="changesippw" id="nav-changesippw">&#128196; SIP Password</div>
@@ -1931,6 +1939,8 @@
             <option>Farmhouse Rent Invoice - July</option>
             <option>Farmhouse Rent Reminder - January</option>
             <option>Farmhouse Rent Reminder - June</option>
+            <option>Management Charge Invoice</option>
+            <option>Management Charge Heads-up</option>
             <option>Farmhouse Smoke Check — Reminder</option>
             <option>Farmhouse Smoke Check — Completed</option>
             <option>Farmhouse Smoke Check — Fault</option>
@@ -2355,6 +2365,18 @@
               <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Farmhouse Rent Reminder - June</span></td>
               <td style="padding:0.4rem 0.6rem;color:var(--dark);">1 July each year — reminds farmhouse properties whose June instalment (due 1 June) is not yet fully paid; includes any January balance still outstanding</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">Residents at each farmhouse property reminded + director summary</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Management Charge Invoice</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">On the send date set in Admin &rarr; Management Charge (default 20 December; 22 December 2026 for 2027), at the daily check around 2pm &mdash; or straight away with Send now<br><span style="font-size:0.72rem;color:var(--mid);">One invoice per property for next year&rsquo;s charge, due 1 January in full or by standing order on the 1st of each month. Sent once per year &mdash; a sent year is locked. Then one summary to the directors.</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">Each property&rsquo;s own email(s) (TO); one summary to the directors (from cmcsettings col A)</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Management Charge Heads-up</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">3 days before a scheduled send date (once), at the daily check around 2pm<br><span style="font-size:0.72rem;color:var(--mid);">Tells the directors when the invoices go out, the charge, how many properties and any with no email, so they can preview, change the date or pause.</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">Directors (from cmcsettings col A)</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
             </tr>
             <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
@@ -2949,6 +2971,105 @@ Total               £[total]             £[total]                     £[total
 [Any property with an unpaid balance but no email on file: [address] — not reminded (no email on file)]
 
 [Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Management Charge Invoice &mdash; Resident</span>
+              <span class="eref-label">Sent to each property on the send date (or with Send now)</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear [first names, e.g. Bruno &amp; Ian],
+
+[Property, e.g. 1 The Courtyard]
+
+INVOICE
+Management Charge | [send date, e.g. 22 December 2026]
+
+Your management charge for [YYYY] is £[amount], as agreed by vote at the AGM. It covers the period 1 January to 31 December [YYYY] and is due on 1 January [YYYY].
+
+Management charge [YYYY]   £[amount]
+Total due                  £[amount]
+
+HOW TO PAY — CHOOSE ONE
+Option 1 — Pay in full: £[amount] on 1 January [YYYY]
+Option 2 — Monthly standing order: £[amount ÷ 12] on the 1st of each month
+           12 payments, 1 January to 1 December [YYYY]
+
+[Only if the charge has changed from last year: If you already pay by standing order, please change it to £[amount ÷ 12] a month from 1 January [YYYY].]
+
+PAYMENT DETAILS
+Account name     The Courtyard Management Company (Rock Lane Farm)
+Sort code        40-28-12
+Account number   41559044
+Reference        No. [property number] CMC MC
+
+By electronic bank transfer or standing order only (CMC cannot accept cheque or cash). Payments must be made directly by the property owner, not by a tenant or other third party.
+
+Should you have any queries please contact the management company.
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Management Charge Invoice &mdash; Director Summary</span>
+              <span class="eref-label">One summary sent to the directors after the invoices go out</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear Director,
+
+The [YYYY] management charge invoices were sent on [dd/mm/yyyy]. Charge: £[amount] (or £[amount ÷ 12] a month by standing order).
+
+Property           Sent to                Amount
+[1 The Courtyard   Bruno &amp; Ian           £[amount]]
+[ ... one row per property invoiced ... ]
+Total ([N])                               £[total]
+
+[Any property with no email on file: [address] — not invoiced (no email on file)]
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Management Charge Heads-up</span>
+              <span class="eref-label">Sent to the directors 3 days before a scheduled send date</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear Director,
+
+The [YYYY] management charge invoices are scheduled to go out on [e.g. Tuesday 22 December 2026].
+
+[Only if the charge isn't set: The [YYYY] management charge has not been set. The invoices will not go out until it is saved in Admin → Management Charge.]
+
+Charge per property         £[amount]
+Monthly standing order      £[amount ÷ 12] on the 1st
+Properties to be invoiced   [N]
+
+[Any property with no email on file: [address] — will be skipped (no email on file)]
+
+To preview the invoices, change the date or pause the send, open Admin → Management Charge.
+
+[Admin Portal button → cmcthecourtyard.com/admin.html]
 
 Kind regards
 
@@ -3573,6 +3694,74 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
       </div>
 
       <!-- Finance Reports Panel -->
+      <!-- Build 1.22: Management Charge Invoices Panel -->
+      <div class="admin-panel" id="panel-mcinvoice">
+        <div class="panel-title">&#128183; Management Charge Invoices</div>
+        <div class="panel-desc">Set next year&rsquo;s management charge and when the invoices go out. <strong>Save amount</strong> writes it to <code>cmcfinancesettings</code> (the figure the finance tracker uses) and adds or corrects that year&rsquo;s line in SIP Q17. On the send date one invoice goes to each property&rsquo;s own email(s); the directors get a heads-up 3 days before and a summary afterwards. The charge is due on 1 January, in full or by standing order on the 1st of each month.</div>
+
+        <div style="max-width:640px;">
+          <div style="font-size:0.78rem;color:var(--mid);text-transform:uppercase;letter-spacing:0.05em;margin:0 0 0.7rem;">Charge for the year</div>
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:11px;flex-wrap:wrap;">
+            <span style="width:130px;flex:none;font-size:0.85rem;color:var(--mid);">Year</span>
+            <select id="mciYear" style="width:110px;height:36px;border:1px solid rgba(122,92,62,0.3);border-radius:8px;padding:0 11px;font-family:Arial,sans-serif;font-size:0.9rem;background:#fff;color:var(--dark);box-sizing:border-box;"></select>
+            <span style="font-size:0.8rem;color:var(--mid);">defaults to next year</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:6px;flex-wrap:wrap;">
+            <span style="width:130px;flex:none;font-size:0.85rem;color:var(--mid);">Annual charge</span>
+            <div style="position:relative;width:160px;">
+              <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--mid);font-size:0.9rem;pointer-events:none;">&pound;</span>
+              <input id="mciAmount" inputmode="decimal" style="width:100%;height:36px;border:1px solid rgba(122,92,62,0.3);border-radius:8px;padding:0 11px;font-family:Arial,sans-serif;font-size:0.9rem;background:#fff;color:var(--dark);box-sizing:border-box;padding-left:24px;">
+            </div>
+            <span id="mciMonthly" style="font-size:0.8rem;color:var(--mid);"></span>
+          </div>
+          <div id="mciCompare" style="margin:0 0 11px 141px;font-size:0.8rem;color:var(--mid);"></div>
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:11px;flex-wrap:wrap;">
+            <span style="width:130px;flex:none;"></span>
+            <button type="button" class="abtn abtn-primary" id="mciSaveAmountBtn">Save amount</button>
+            <span style="font-size:0.8rem;color:var(--mid);">Saves to the sheet and SIP Q17</span>
+          </div>
+
+          <div style="font-size:0.78rem;color:var(--mid);text-transform:uppercase;letter-spacing:0.05em;margin:1.3rem 0 0.7rem;">Sending</div>
+          <div style="display:flex;align-items:center;gap:11px;margin-bottom:11px;flex-wrap:wrap;">
+            <span style="width:130px;flex:none;font-size:0.85rem;color:var(--mid);">Send date</span>
+            <input id="mciSendDate" type="date" style="width:170px;height:36px;border:1px solid rgba(122,92,62,0.3);border-radius:8px;padding:0 11px;font-family:Arial,sans-serif;font-size:0.9rem;background:#fff;color:var(--dark);box-sizing:border-box;">
+            <span style="font-size:0.8rem;color:var(--mid);">defaults to 20 December</span>
+          </div>
+          <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:11px;">
+            <span style="width:130px;flex:none;font-size:0.85rem;color:var(--mid);padding-top:9px;">Status</span>
+            <div id="mciStatus" style="flex:1;border-radius:8px;padding:9px 12px;font-size:0.85rem;line-height:1.5;background:#f3eee3;border:1px solid rgba(122,92,62,0.2);color:var(--dark);">Loading&hellip;</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:11px;flex-wrap:wrap;">
+            <span style="width:130px;flex:none;"></span>
+            <button type="button" class="abtn abtn-primary" id="mciScheduleBtn">Schedule</button>
+            <button type="button" class="abtn abtn-muted" id="mciPauseBtn">Pause</button>
+            <button type="button" class="abtn abtn-muted" id="mciPreviewBtn">Preview invoices</button>
+            <button type="button" class="abtn abtn-danger" id="mciSendNowBtn">Send now&hellip;</button>
+          </div>
+        </div>
+
+        <div id="mciPreviewWrap" style="display:none;max-width:760px;margin:1rem 0;border:1px solid rgba(184,173,158,0.4);border-radius:8px;background:#fff;">
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid rgba(184,173,158,0.3);flex-wrap:wrap;">
+            <button type="button" class="abtn abtn-muted" id="mciPrevBtn">&#9664;</button>
+            <span id="mciPreviewLabel" style="font-size:0.85rem;color:var(--dark);font-weight:600;"></span>
+            <button type="button" class="abtn abtn-muted" id="mciNextBtn">&#9654;</button>
+            <span style="flex:1;"></span>
+            <button type="button" class="abtn abtn-muted" id="mciPreviewClose">Close preview</button>
+          </div>
+          <iframe id="mciPreviewFrame" title="Invoice preview" style="width:100%;height:760px;border:0;display:block;"></iframe>
+        </div>
+
+        <div style="font-size:0.78rem;color:var(--mid);text-transform:uppercase;letter-spacing:0.05em;margin:1.3rem 0 0.7rem;" id="mciListTitle">Invoices</div>
+        <table style="width:100%;max-width:760px;border-collapse:collapse;font-size:0.82rem;background:#fff;border:1px solid rgba(184,173,158,0.4);">
+          <thead><tr style="background:rgba(122,92,62,0.06);">
+            <th style="padding:7px 10px;text-align:left;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Property</th>
+            <th style="padding:7px 10px;text-align:left;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Sent to</th>
+            <th style="padding:7px 10px;text-align:right;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Amount</th>
+          </tr></thead>
+          <tbody id="mciList"><tr><td colspan="3" style="padding:8px 10px;color:var(--mid);">Loading&hellip;</td></tr></tbody>
+        </table>
+      </div>
+
       <div class="admin-panel" id="panel-categoryref">
         <div class="panel-title">&#128181; Category Reference</div>
         <div class="panel-desc">How transaction categories in <code>cmcfinances</code> and <code>cmcbudget</code> are routed to the BVA and I&amp;E reports based on their prefix.</div>
@@ -3761,8 +3950,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.21';
-var PAGE_DATE  = '18 Dec 2026, 17:50';
+var PAGE_BUILD = '1.22';
+var PAGE_DATE  = '18 Dec 2026, 19:30';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -4139,6 +4328,7 @@ function showPanel(id) {
   if (id === 'agmagenda') { agmAgendaLoad(); loadAGMReminderSuppress(); loadAgendaLock(); }
   if (id === 'wateremail') weInit();
   if (id === 'biofilter') bfLoad();
+  if (id === 'mcinvoice') mciLoad();   // Build 1.22
   if (id === 'salecheck') sckOpenPanel();
   if (id === 'saletpl') sckTplOpenPanel();
   if (id === 'maintenance') {
@@ -7800,6 +7990,8 @@ var BH_TYPE_CHIP_MAP = {
   'Farmhouse Rent Invoice - July':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Rent Reminder - January': { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Rent Reminder - June':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
+  'Management Charge Invoice':  { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
+  'Management Charge Heads-up': { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
   'Farmhouse Smoke Check \u2014 Reminder':  { bg:'rgba(90,26,26,0.12)',  color:'#5a1a1a', border:'rgba(90,26,26,0.25)' },
   'Farmhouse Smoke Check \u2014 Completed': { bg:'rgba(61,107,74,0.12)',  color:'#3a6b4a', border:'rgba(61,107,74,0.25)' },
   'Farmhouse Smoke Check \u2014 Fault':     { bg:'rgba(192,57,43,0.12)',  color:'#9a2a1a', border:'rgba(192,57,43,0.25)' },
@@ -14559,5 +14751,144 @@ function mntSendAssignEmail() {
 })();
 </script>
 
+
+<script>
+/* Build 1.22: Management Charge Invoices panel (code.gs Build 1.25) */
+(function(){
+  var q=function(id){ return document.getElementById(id); };
+  var DATA=null, PREVIEW=[], PIDX=0, BUSY=false;
+  function money(n){ var s=(Math.round(Number(n||0)*100)/100).toFixed(2).split('.'); s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,','); return '\u00a3'+s.join('.'); }
+  function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function toast(m,t){ if(typeof showToast==='function') showToast(m,t); }
+  function post(body){
+    return fetch(SCRIPT_URL,{ method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if(!d || d.status!=='ok') throw new Error((d && d.message) || 'Request failed'); return d; });
+  }
+  function setBusy(b){
+    BUSY=b;
+    ['mciSaveAmountBtn','mciScheduleBtn','mciPauseBtn','mciPreviewBtn','mciSendNowBtn','mciYear'].forEach(function(id){ var el=q(id); if(el){ el.disabled=b; el.style.opacity=b?'0.6':''; } });
+    if(!b) applyLock();
+  }
+  function populateYears(){
+    var sel=q('mciYear'); if(sel.options.length) return;
+    var next=new Date().getFullYear()+1;
+    for(var y=next-1;y<=next+1;y++){ var o=document.createElement('option'); o.value=y; o.textContent=y; if(y===next) o.selected=true; sel.appendChild(o); }
+  }
+  function updateMonthly(){
+    var v=Number(String(q('mciAmount').value||'').replace(/[^0-9.]/g,''));
+    q('mciMonthly').innerHTML = v>0 ? 'Monthly: <b>'+money(v/12)+'</b> on the 1st' : '';
+    var c=q('mciCompare'); if(!DATA){ c.innerHTML=''; return; }
+    var prev=DATA.prevAmount;
+    if(!(v>0) || !(prev>0)) { c.innerHTML=''; return; }
+    if(Math.round(v*100)===Math.round(prev*100)) c.innerHTML='<span style="color:#3a6b4a;">&#10003; Same as '+(DATA.year-1)+' ('+money(prev)+') &mdash; no &ldquo;change your standing order&rdquo; line</span>';
+    else c.innerHTML='<span style="color:#8b3a3a;">Changed from '+(DATA.year-1)+' ('+money(prev)+') &mdash; the invoice will ask standing-order payers to change to '+money(v/12)+' a month</span>';
+  }
+  function applyLock(){
+    if(!DATA) return;
+    var sent=DATA.run.status==='Sent';
+    ['mciAmount','mciSendDate','mciSaveAmountBtn','mciScheduleBtn','mciPauseBtn','mciSendNowBtn'].forEach(function(id){ var el=q(id); el.disabled=sent; el.style.opacity=sent?'0.5':''; });
+    q('mciPauseBtn').textContent = 'Pause';
+    q('mciPauseBtn').style.display = DATA.run.status==='Scheduled' ? '' : 'none';
+    q('mciScheduleBtn').textContent = DATA.run.status==='Scheduled' ? 'Save date' : (DATA.run.status==='Paused' ? 'Resume' : 'Schedule');
+  }
+  function renderStatus(){
+    var r=DATA.run, box=q('mciStatus'), y=DATA.year, html, bg, bd, col;
+    if(r.status==='Sent'){ bg='#eaf3ec'; bd='#b9d6c0'; col='#2f5d3c';
+      html='<b>Sent</b> &mdash; '+(r.count==null?'':r.count+' invoice(s) ')+'sent on '+esc(r.sentOn)+'. The '+y+' invoices are locked.';
+    } else if(r.status==='Scheduled'){ bg='#fdf3dd'; bd='#e8cf94'; col='#7a5410';
+      html='<b>Scheduled</b> &mdash; invoices go out on <b>'+esc(r.sendDateLong)+'</b> (around 2pm).<br>'+(r.headsUpSentOn?'Heads-up sent to directors on '+esc(r.headsUpSentOn)+'.':'Heads-up to directors 3 days before.');
+      if(!(DATA.amount>0)) html+='<br><span style="color:#8b3a3a;">&#9888; The '+y+' charge isn&rsquo;t set &mdash; nothing will go out until it is saved.</span>';
+    } else if(r.status==='Paused'){ bg='#f6e9e9'; bd='#e0bcbc'; col='#7a2e2e';
+      html='<b>Paused</b> &mdash; nothing will go out until you press Resume (send date '+esc(r.sendDateLong)+').';
+    } else { bg='#f3eee3'; bd='rgba(122,92,62,0.2)'; col='var(--dark)';
+      html='<b>Not scheduled</b> &mdash; choose a send date and press Schedule.';
+    }
+    box.style.background=bg; box.style.borderColor=bd; box.style.color=col; box.innerHTML=html;
+  }
+  function renderList(){
+    var amt=DATA.amount, rows='', n=0, total=0;
+    DATA.properties.forEach(function(p,i){
+      var shade=i%2?'background:rgba(122,92,62,0.03);':'';
+      var to = p.emails.length ? esc(p.names)+' <span style="color:var(--mid);">('+esc(p.emails.join(', '))+')</span>' : '<span style="color:#b05050;">&#9888; no email on file &mdash; will be skipped</span>';
+      if(p.emails.length){ n++; total+=amt; }
+      rows+='<tr style="'+shade+'"><td style="padding:6px 10px;border-bottom:1px solid rgba(184,173,158,0.15);white-space:nowrap;">'+esc(p.addr)+'</td><td style="padding:6px 10px;border-bottom:1px solid rgba(184,173,158,0.15);">'+to+'</td><td style="padding:6px 10px;border-bottom:1px solid rgba(184,173,158,0.15);text-align:right;">'+(amt>0?money(amt):'&mdash;')+'</td></tr>';
+    });
+    rows+='<tr style="background:rgba(122,92,62,0.06);font-weight:700;"><td style="padding:7px 10px;">Total ('+n+')</td><td></td><td style="padding:7px 10px;text-align:right;">'+(amt>0?money(total):'&mdash;')+'</td></tr>';
+    q('mciList').innerHTML=rows;
+    q('mciListTitle').textContent='Invoices '+(DATA.run.status==='Sent'?'sent':'to be sent')+' \u2014 '+DATA.year;
+  }
+  window.mciLoad=function(){
+    populateYears();
+    var y=q('mciYear').value;
+    q('mciStatus').innerHTML='Loading&hellip;';
+    closePreview();
+    post({ action:'readMCInvoice', year:y }).then(function(d){
+      DATA=d;
+      q('mciAmount').value = d.amount>0 ? Number(d.amount).toFixed(2) : '';
+      q('mciSendDate').value = d.run.sendDate || '';
+      updateMonthly(); renderStatus(); renderList(); applyLock();
+    }).catch(function(e){ q('mciStatus').innerHTML='Could not load: '+esc(e.message); });
+  };
+  function saveAmount(){
+    if(BUSY||!DATA) return;
+    var v=(q('mciAmount').value||'').trim();
+    if(!(Number(v.replace(/[^0-9.]/g,''))>0)){ toast('Enter the annual charge','error'); return; }
+    setBusy(true);
+    post({ action:'saveMCAmount', year:DATA.year, amount:v }).then(function(d){ toast(d.message,'success'); mciLoad(); })
+      .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
+  }
+  function saveSchedule(status){
+    if(BUSY||!DATA) return;
+    var dt=q('mciSendDate').value;
+    if(!dt){ toast('Choose a send date','error'); return; }
+    if(status==='Scheduled'){
+      var today=new Date(); today.setHours(0,0,0,0);
+      var p=dt.split('-'), sd=new Date(+p[0],+p[1]-1,+p[2]);
+      if(sd<today && !confirm('That date has passed, so the invoices will go out at the next daily check (around 2pm). Continue?')) return;
+    }
+    setBusy(true);
+    post({ action:'saveMCSchedule', year:DATA.year, sendDate:dt, status:status }).then(function(d){ toast(d.message,'success'); mciLoad(); })
+      .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
+  }
+  function showPreview(){
+    var inv=PREVIEW[PIDX]; if(!inv) return;
+    q('mciPreviewLabel').textContent=(PIDX+1)+' of '+PREVIEW.length+' \u2014 '+inv.addr+(inv.emails.length?'':' (no email \u2014 will be skipped)');
+    q('mciPreviewFrame').srcdoc=inv.html;
+  }
+  function closePreview(){ var w=q('mciPreviewWrap'); if(w) w.style.display='none'; }
+  function preview(){
+    if(BUSY||!DATA) return;
+    setBusy(true);
+    post({ action:'previewMCInvoices', year:DATA.year }).then(function(d){
+      PREVIEW=d.invoices||[]; PIDX=0; q('mciPreviewWrap').style.display='block'; showPreview();
+    }).catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
+  }
+  function sendNow(){
+    if(BUSY||!DATA) return;
+    if(!(DATA.amount>0)){ toast('Save the '+DATA.year+' charge first','error'); return; }
+    var n=DATA.properties.filter(function(p){ return p.emails.length; }).length;
+    if(!confirm('Send the '+DATA.year+' management charge invoices now?\n\n'+n+' invoice(s) of '+money(DATA.amount)+' will be emailed straight away, then the directors get the summary. This can\u2019t be undone.')) return;
+    setBusy(true);
+    post({ action:'sendMCInvoicesNow', year:DATA.year }).then(function(d){ toast(d.message,'success'); mciLoad(); })
+      .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
+  }
+  function init(){
+    if(!q('mciYear')) return;
+    q('mciYear').addEventListener('change', function(){ mciLoad(); });
+    q('mciAmount').addEventListener('input', updateMonthly);
+    q('mciAmount').addEventListener('blur', function(){ var v=Number(String(q('mciAmount').value||'').replace(/[^0-9.]/g,'')); if(v>0) q('mciAmount').value=v.toFixed(2); });
+    q('mciSaveAmountBtn').addEventListener('click', saveAmount);
+    q('mciScheduleBtn').addEventListener('click', function(){ saveSchedule('Scheduled'); });
+    q('mciPauseBtn').addEventListener('click', function(){ saveSchedule('Paused'); });
+    q('mciPreviewBtn').addEventListener('click', preview);
+    q('mciSendNowBtn').addEventListener('click', sendNow);
+    q('mciPrevBtn').addEventListener('click', function(){ if(PIDX>0){ PIDX--; showPreview(); } });
+    q('mciNextBtn').addEventListener('click', function(){ if(PIDX<PREVIEW.length-1){ PIDX++; showPreview(); } });
+    q('mciPreviewClose').addEventListener('click', closePreview);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
 </body>
 </html>
