@@ -1,5 +1,12 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.19 -- 20 Nov 2026, 20:48
+<!-- CMC The Courtyard -- admin.html -- Build 1.20 -- 18 Dec 2026, 17:30
+     Build 1.20: Farmhouse Rent -- the second instalment is due on 1 June under the
+     lease and its invoices now go out on 20 May (code.gs Build 1.23). Email
+     Reference: the "Farmhouse Rent Invoice - July" row is now "- June" (20 May),
+     and the Email body text list gains two entries, Farmhouse Rent Invoice --
+     Resident and -- Director Summary. Send History: new "Farmhouse Rent Invoice -
+     June" filter option and label colour; "- July" is kept so older records still
+     show. Nothing else changed.
      Build 1.19: the Q link list has a tick box, "Also add a link back to Q47 in
      the question you pick" (off unless ticked). Offered only when editing a saved
      Q&A question. When that question is saved, each question picked with the box
@@ -1915,6 +1922,7 @@
             <option>Maintenance Update</option>
             <option>Noticeboard Notify</option>
             <option>Farmhouse Rent Invoice - January</option>
+            <option>Farmhouse Rent Invoice - June</option>
             <option>Farmhouse Rent Invoice - July</option>
             <option>Farmhouse Smoke Check — Reminder</option>
             <option>Farmhouse Smoke Check — Completed</option>
@@ -2325,8 +2333,8 @@
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
             </tr>
             <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
-              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Farmhouse Rent Invoice - July</span></td>
-              <td style="padding:0.4rem 0.6rem;color:var(--dark);">20 June each year — sends July rent invoices to farmhouse properties not yet paid; includes any outstanding January instalment</td>
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Farmhouse Rent Invoice - June</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">20 May each year — sends June rent invoices (due 1 June) to farmhouse properties not yet paid; includes any outstanding January instalment</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">Residents at each farmhouse property + director summary</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
             </tr>
@@ -2796,6 +2804,73 @@ CMC The Courtyard</pre>
           </div>
 
           <p style="margin:1rem 0 0;font-size:0.72rem;color:var(--mid);">When new email types are added to the system, add a row to the table above and an entry here, and add a matching chip to <code>BH_TYPE_CHIP_MAP</code> in admin.html.</p>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);">Farmhouse Rent Invoice &mdash; Resident</span>
+              <span class="eref-label">Sent to properties 10, 12, 13 and 14 on 1 January and 20 May if not yet paid</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear [resident names, e.g. Jane Smith &amp; John Smith],
+
+[Property, e.g. 10 The Courtyard]
+
+INVOICE
+Farmhouse Rent | [send date, e.g. 1 January 2027]
+
+[January: Your January [YYYY] Farmhouse Rent instalment is now due.]
+[June: Your June [YYYY] Farmhouse Rent instalment is due on 1 June.]
+
+Under the terms of your lease, Farmhouse Rent is payable in two equal instalments of £[instalment], due on 1 January and 1 June each year.
+
+[January/June] [YYYY] instalment   £[instalment]
+[June only, if January is unpaid: January [YYYY] (outstanding)   £[amount]]
+Total due                          £[total]
+
+[January only: If you would prefer to settle the full annual amount of £[annual] in one payment, you are welcome to do so using the same payment details below.]
+
+PAYMENT DETAILS
+Account name     The Courtyard Management Company (Rock Lane Farm)
+Sort code        40-28-12
+Account number   41559044
+Reference        FH RENT [property number, e.g. 10]
+
+If you have recently made payment please disregard this notice. Should you have any queries please contact the management company.
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);">Farmhouse Rent Invoice &mdash; Director Summary</span>
+              <span class="eref-label">One summary sent to the directors after each run, if any invoices went out</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear Director,
+
+The [January/June] [YYYY] Farmhouse Rent invoice run completed on [dd/mm/yyyy]. The following invoices were sent:
+
+Property            [January/June] due   [June only: January o/s]   Total invoiced
+[10 The Courtyard   £[amount]            £[amount] or —             £[total]]
+[ ... one row per property invoiced ... ]
+Total               £[total]             £[total]                   £[total]
+
+[Any property not invoiced: [address] — no invoice sent (full annual rent of £[annual] already paid)]
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
 
           <div class="eref-entry">
             <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
@@ -3602,8 +3677,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.19';
-var PAGE_DATE  = '20 Nov 2026, 20:48';
+var PAGE_BUILD = '1.20';
+var PAGE_DATE  = '18 Dec 2026, 17:30';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -7637,6 +7712,7 @@ var BH_TYPE_CHIP_MAP = {
   'AGM Reminder':           { bg:'rgba(180,100,20,0.12)',  color:'#8a4a10',      border:'rgba(180,100,20,0.25)' },
   'Director AGM Date Reminder': { bg:'rgba(90,26,26,0.12)', color:'#5a1a1a',      border:'rgba(90,26,26,0.25)' },
   'Farmhouse Rent Invoice - January': { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
+  'Farmhouse Rent Invoice - June':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Rent Invoice - July':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Smoke Check \u2014 Reminder':  { bg:'rgba(90,26,26,0.12)',  color:'#5a1a1a', border:'rgba(90,26,26,0.25)' },
   'Farmhouse Smoke Check \u2014 Completed': { bg:'rgba(61,107,74,0.12)',  color:'#3a6b4a', border:'rgba(61,107,74,0.25)' },
