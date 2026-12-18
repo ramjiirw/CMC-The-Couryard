@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.20 -- 18 Dec 2026, 17:30
+<!-- CMC The Courtyard -- admin.html -- Build 1.21 -- 18 Dec 2026, 17:50
+     Build 1.21: Farmhouse Rent reminders (code.gs Build 1.24). Email Reference
+     table gains "Farmhouse Rent Reminder - January" (1 February) and "- June"
+     (1 July) rows; the Email body text list gains Farmhouse Rent Reminder --
+     Resident and -- Director Summary entries; Send History gets the two new
+     types as filter options and label colours. Nothing else changed.
      Build 1.20: Farmhouse Rent -- the second instalment is due on 1 June under the
      lease and its invoices now go out on 20 May (code.gs Build 1.23). Email
      Reference: the "Farmhouse Rent Invoice - July" row is now "- June" (20 May),
@@ -1924,6 +1929,8 @@
             <option>Farmhouse Rent Invoice - January</option>
             <option>Farmhouse Rent Invoice - June</option>
             <option>Farmhouse Rent Invoice - July</option>
+            <option>Farmhouse Rent Reminder - January</option>
+            <option>Farmhouse Rent Reminder - June</option>
             <option>Farmhouse Smoke Check — Reminder</option>
             <option>Farmhouse Smoke Check — Completed</option>
             <option>Farmhouse Smoke Check — Fault</option>
@@ -2336,6 +2343,18 @@
               <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Farmhouse Rent Invoice - June</span></td>
               <td style="padding:0.4rem 0.6rem;color:var(--dark);">20 May each year — sends June rent invoices (due 1 June) to farmhouse properties not yet paid; includes any outstanding January instalment</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">Residents at each farmhouse property + director summary</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Farmhouse Rent Reminder - January</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">1 February each year — reminds farmhouse properties whose January instalment (due 1 January) is not yet fully paid; shows just the balance if part-paid</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">Residents at each farmhouse property reminded + director summary</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Farmhouse Rent Reminder - June</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">1 July each year — reminds farmhouse properties whose June instalment (due 1 June) is not yet fully paid; includes any January balance still outstanding</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">Residents at each farmhouse property reminded + director summary</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
             </tr>
             <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
@@ -2863,6 +2882,71 @@ Property            [January/June] due   [June only: January o/s]   Total invoic
 Total               £[total]             £[total]                   £[total]
 
 [Any property not invoiced: [address] — no invoice sent (full annual rent of £[annual] already paid)]
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);">Farmhouse Rent Reminder &mdash; Resident</span>
+              <span class="eref-label">Sent on 1 February and 1 July to farmhouse properties with an instalment not yet fully paid</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear [resident names, e.g. Jane Smith &amp; John Smith],
+
+[Property, e.g. 10 The Courtyard]
+
+PAYMENT REMINDER
+Farmhouse Rent | [send date, e.g. 1 February 2027]
+
+[Nothing paid: Our records show that your [January/June] [YYYY] Farmhouse Rent instalment of £[instalment], due on [1 January/1 June], has not yet been received.]
+[Part paid: Our records show that £[balance] remains outstanding on your [January/June] [YYYY] Farmhouse Rent instalment, due on [1 January/1 June].]
+[1 July only, if January is still unpaid: £[amount] of your January [YYYY] instalment is also still outstanding.]
+Please make payment as soon as possible using the details below.
+
+[January/June] [YYYY] (outstanding)   £[amount]
+[1 July only, if January is still unpaid: January [YYYY] (outstanding)   £[amount]]
+Total outstanding                      £[total]
+
+PAYMENT DETAILS
+Account name     The Courtyard Management Company (Rock Lane Farm)
+Sort code        40-28-12
+Account number   41559044
+Reference        FH RENT [property number, e.g. 10]
+
+If you have recently made payment please disregard this notice. Should you have any queries please contact the management company.
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(101,67,33,0.12);color:#6b4226;border:1px solid rgba(101,67,33,0.25);">Farmhouse Rent Reminder &mdash; Director Summary</span>
+              <span class="eref-label">One summary sent to the directors after each reminder run, if any reminders went out</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear Director,
+
+The [January/June] [YYYY] Farmhouse Rent reminders were sent on [dd/mm/yyyy]. The following properties were reminded:
+
+Property            [January/June] o/s   [1 July only: January o/s]   Total o/s
+[13 The Courtyard   £[amount]            £[amount] or —               £[total]]
+[ ... one row per property reminded ... ]
+Total               £[total]             £[total]                     £[total]
+
+[Any property with an unpaid balance but no email on file: [address] — not reminded (no email on file)]
 
 [Visit the Portal button → cmcthecourtyard.com]
 
@@ -3677,8 +3761,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.20';
-var PAGE_DATE  = '18 Dec 2026, 17:30';
+var PAGE_BUILD = '1.21';
+var PAGE_DATE  = '18 Dec 2026, 17:50';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -7714,6 +7798,8 @@ var BH_TYPE_CHIP_MAP = {
   'Farmhouse Rent Invoice - January': { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Rent Invoice - June':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Rent Invoice - July':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
+  'Farmhouse Rent Reminder - January': { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
+  'Farmhouse Rent Reminder - June':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Farmhouse Smoke Check \u2014 Reminder':  { bg:'rgba(90,26,26,0.12)',  color:'#5a1a1a', border:'rgba(90,26,26,0.25)' },
   'Farmhouse Smoke Check \u2014 Completed': { bg:'rgba(61,107,74,0.12)',  color:'#3a6b4a', border:'rgba(61,107,74,0.25)' },
   'Farmhouse Smoke Check \u2014 Fault':     { bg:'rgba(192,57,43,0.12)',  color:'#9a2a1a', border:'rgba(192,57,43,0.25)' },
