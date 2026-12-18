@@ -1,5 +1,12 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.22 -- 18 Dec 2026, 19:30
+<!-- CMC The Courtyard -- admin.html -- Build 1.23 -- 18 Dec 2026, 19:40
+     Build 1.23: Management Charge panel is read-only while it works. During Save
+     amount, Schedule / Save date, Pause / Resume, Preview, Send now and while the
+     panel loads, every box, the year, the buttons and the preview arrows are
+     locked with the same lock as Water Bills Input (adminLockForm); the button
+     pressed shows what it is doing ("Saving...", "Sending..." etc.) and the Status
+     box says "please wait". It unlocks once the latest figures have reloaded. A
+     sent year stays locked. Nothing else changed.
      Build 1.22: new Finance panel "Management Charge" (needs code.gs Build 1.25).
      Set next year's charge (Save amount writes it to cmcfinancesettings and SIP
      Q17), the send date (Schedule / Pause / Resume), preview all 14 invoices and
@@ -3950,8 +3957,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.22';
-var PAGE_DATE  = '18 Dec 2026, 19:30';
+var PAGE_BUILD = '1.23';
+var PAGE_DATE  = '18 Dec 2026, 19:40';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -14756,7 +14763,7 @@ function mntSendAssignEmail() {
 /* Build 1.22: Management Charge Invoices panel (code.gs Build 1.25) */
 (function(){
   var q=function(id){ return document.getElementById(id); };
-  var DATA=null, PREVIEW=[], PIDX=0, BUSY=false;
+  var DATA=null, PREVIEW=[], PIDX=0, BUSY=false, BTN=null;
   function money(n){ var s=(Math.round(Number(n||0)*100)/100).toFixed(2).split('.'); s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,','); return '\u00a3'+s.join('.'); }
   function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function toast(m,t){ if(typeof showToast==='function') showToast(m,t); }
@@ -14765,10 +14772,23 @@ function mntSendAssignEmail() {
       .then(function(r){ return r.json(); })
       .then(function(d){ if(!d || d.status!=='ok') throw new Error((d && d.message) || 'Request failed'); return d; });
   }
-  function setBusy(b){
-    BUSY=b;
-    ['mciSaveAmountBtn','mciScheduleBtn','mciPauseBtn','mciPreviewBtn','mciSendNowBtn','mciYear'].forEach(function(id){ var el=q(id); if(el){ el.disabled=b; el.style.opacity=b?'0.6':''; } });
-    if(!b) applyLock();
+  /* Build 1.23: the whole panel is read-only while it works, the pressed button
+     says what it is doing and the Status box says to wait. */
+  function setBusy(on, btnId, label){
+    var panel=q('panel-mcinvoice');
+    if(on){
+      BUSY=true;
+      if(btnId){ var b=q(btnId); BTN={ el:b, html:b.innerHTML }; b.innerHTML=label+'\u2026'; }
+      adminLockForm(panel,true);
+      var box=q('mciStatus');
+      box.style.background='#f3eee3'; box.style.borderColor='rgba(122,92,62,0.2)'; box.style.color='var(--dark)';
+      box.innerHTML='<b>'+esc(label)+'&hellip;</b> please wait';
+    } else {
+      adminLockForm(panel,false);
+      if(BTN){ BTN.el.innerHTML=BTN.html; BTN=null; }
+      BUSY=false;
+      if(DATA){ renderStatus(); applyLock(); }
+    }
   }
   function populateYears(){
     var sel=q('mciYear'); if(sel.options.length) return;
@@ -14818,24 +14838,32 @@ function mntSendAssignEmail() {
     q('mciList').innerHTML=rows;
     q('mciListTitle').textContent='Invoices '+(DATA.run.status==='Sent'?'sent':'to be sent')+' \u2014 '+DATA.year;
   }
-  window.mciLoad=function(){
+  /* Build 1.23: returns a promise; locks the panel itself unless an action already has */
+  function load(){
     populateYears();
+    var own=!BUSY;
+    if(own) setBusy(true,null,'Loading');
     var y=q('mciYear').value;
-    q('mciStatus').innerHTML='Loading&hellip;';
     closePreview();
-    post({ action:'readMCInvoice', year:y }).then(function(d){
+    var failed=null;
+    return post({ action:'readMCInvoice', year:y }).then(function(d){
       DATA=d;
       q('mciAmount').value = d.amount>0 ? Number(d.amount).toFixed(2) : '';
       q('mciSendDate').value = d.run.sendDate || '';
-      updateMonthly(); renderStatus(); renderList(); applyLock();
-    }).catch(function(e){ q('mciStatus').innerHTML='Could not load: '+esc(e.message); });
-  };
+      updateMonthly(); renderList();
+    }).catch(function(e){ failed=e; }).then(function(){
+      if(own) setBusy(false);
+      if(failed){ q('mciStatus').innerHTML='Could not load: '+esc(failed.message); }
+      else { renderStatus(); applyLock(); }
+    });
+  }
+  window.mciLoad=function(){ if(BUSY) return; return load(); };
   function saveAmount(){
     if(BUSY||!DATA) return;
     var v=(q('mciAmount').value||'').trim();
     if(!(Number(v.replace(/[^0-9.]/g,''))>0)){ toast('Enter the annual charge','error'); return; }
-    setBusy(true);
-    post({ action:'saveMCAmount', year:DATA.year, amount:v }).then(function(d){ toast(d.message,'success'); mciLoad(); })
+    setBusy(true,'mciSaveAmountBtn','Saving');
+    post({ action:'saveMCAmount', year:DATA.year, amount:v }).then(function(d){ toast(d.message,'success'); return load(); })
       .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
   }
   function saveSchedule(status){
@@ -14847,8 +14875,10 @@ function mntSendAssignEmail() {
       var p=dt.split('-'), sd=new Date(+p[0],+p[1]-1,+p[2]);
       if(sd<today && !confirm('That date has passed, so the invoices will go out at the next daily check (around 2pm). Continue?')) return;
     }
-    setBusy(true);
-    post({ action:'saveMCSchedule', year:DATA.year, sendDate:dt, status:status }).then(function(d){ toast(d.message,'success'); mciLoad(); })
+    var btnId = status==='Paused' ? 'mciPauseBtn' : 'mciScheduleBtn';
+    var label = status==='Paused' ? 'Pausing' : (DATA.run.status==='Scheduled' ? 'Saving' : (DATA.run.status==='Paused' ? 'Resuming' : 'Scheduling'));
+    setBusy(true,btnId,label);
+    post({ action:'saveMCSchedule', year:DATA.year, sendDate:dt, status:status }).then(function(d){ toast(d.message,'success'); return load(); })
       .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
   }
   function showPreview(){
@@ -14859,7 +14889,7 @@ function mntSendAssignEmail() {
   function closePreview(){ var w=q('mciPreviewWrap'); if(w) w.style.display='none'; }
   function preview(){
     if(BUSY||!DATA) return;
-    setBusy(true);
+    setBusy(true,'mciPreviewBtn','Loading preview');
     post({ action:'previewMCInvoices', year:DATA.year }).then(function(d){
       PREVIEW=d.invoices||[]; PIDX=0; q('mciPreviewWrap').style.display='block'; showPreview();
     }).catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
@@ -14869,13 +14899,13 @@ function mntSendAssignEmail() {
     if(!(DATA.amount>0)){ toast('Save the '+DATA.year+' charge first','error'); return; }
     var n=DATA.properties.filter(function(p){ return p.emails.length; }).length;
     if(!confirm('Send the '+DATA.year+' management charge invoices now?\n\n'+n+' invoice(s) of '+money(DATA.amount)+' will be emailed straight away, then the directors get the summary. This can\u2019t be undone.')) return;
-    setBusy(true);
-    post({ action:'sendMCInvoicesNow', year:DATA.year }).then(function(d){ toast(d.message,'success'); mciLoad(); })
+    setBusy(true,'mciSendNowBtn','Sending');
+    post({ action:'sendMCInvoicesNow', year:DATA.year }).then(function(d){ toast(d.message,'success'); return load(); })
       .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
   }
   function init(){
     if(!q('mciYear')) return;
-    q('mciYear').addEventListener('change', function(){ mciLoad(); });
+    q('mciYear').addEventListener('change', function(){ if(!BUSY) load(); });
     q('mciAmount').addEventListener('input', updateMonthly);
     q('mciAmount').addEventListener('blur', function(){ var v=Number(String(q('mciAmount').value||'').replace(/[^0-9.]/g,'')); if(v>0) q('mciAmount').value=v.toFixed(2); });
     q('mciSaveAmountBtn').addEventListener('click', saveAmount);
