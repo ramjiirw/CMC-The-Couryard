@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.23 -- 18 Dec 2026, 19:40
+<!-- CMC The Courtyard -- admin.html -- Build 1.24 -- 19 Dec 2026, 18:15
+     Build 1.24: Management Charge panel gains a "Payment reminders" section (needs
+     code.gs Build 1.26): On / Paused status with the next check (the 10th) and the
+     last run, a Pause / Resume reminders button, and a table of where each
+     property stands today (received, due so far, behind, what happens on the 10th)
+     with a Hold tick box per property (unticked by default). Every change locks
+     the panel read-only with "Saving..." as before. Email Reference: rows and body
+     text for the Management Charge Reminder and its director summary; Send
+     History: "Management Charge Reminder" type. Nothing else changed.
      Build 1.23: Management Charge panel is read-only while it works. During Save
      amount, Schedule / Save date, Pause / Resume, Preview, Send now and while the
      panel loads, every box, the year, the buttons and the preview arrows are
@@ -1948,6 +1956,7 @@
             <option>Farmhouse Rent Reminder - June</option>
             <option>Management Charge Invoice</option>
             <option>Management Charge Heads-up</option>
+            <option>Management Charge Reminder</option>
             <option>Farmhouse Smoke Check — Reminder</option>
             <option>Farmhouse Smoke Check — Completed</option>
             <option>Farmhouse Smoke Check — Fault</option>
@@ -2384,6 +2393,12 @@
               <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Management Charge Heads-up</span></td>
               <td style="padding:0.4rem 0.6rem;color:var(--dark);">3 days before a scheduled send date (once), at the daily check around 2pm<br><span style="font-size:0.72rem;color:var(--mid);">Tells the directors when the invoices go out, the charge, how many properties and any with no email, so they can preview, change the date or pause.</span></td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">Directors (from cmcsettings col A)</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Management Charge Reminder</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">10th of each month, around 2pm, unless reminders are paused (a 10th that passes while paused is skipped)<br><span style="font-size:0.72rem;color:var(--mid);">Each property behind with the current year&rsquo;s charge (payments plus credits against the charge &divide; 12 for each 1st passed) and not on hold gets one reminder showing what was due, what was received and the amount now due. Then one summary to the directors.</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">Each property reminded (its own email(s)); one summary to the directors</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
             </tr>
             <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
@@ -3086,6 +3101,73 @@ CMC The Courtyard</pre>
 
           <div class="eref-entry">
             <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Management Charge Reminder &mdash; Resident</span>
+              <span class="eref-label">Sent on the 10th to each property behind with the current year&rsquo;s charge</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear [first names, e.g. Bruno &amp; Ian],
+
+[Property, e.g. 2 The Courtyard]
+
+PAYMENT REMINDER
+Management Charge | [send date, e.g. 10 February 2027]
+
+Our records show that your [YYYY] management charge payments are behind. By [1st of this month, e.g. 1 February 2027], £[due so far] should have been received (£[monthly] a month from 1 January), and [we have received £[received] / we have not yet received any payment].
+
+Due by [1st of this month]   £[due so far]
+Received                     £[received]
+Amount now due               £[behind]
+
+Please pay this as soon as possible. If you pay by standing order, please check it is set up for £[monthly] on the 1st of each month. [If more than the amount now due is left for the year: You can also pay the remaining £[remaining] for [YYYY] in one payment.]
+
+PAYMENT DETAILS
+Account name     The Courtyard Management Company (Rock Lane Farm)
+Sort code        40-28-12
+Account number   41559044
+Reference        No. [property number] CMC MC
+
+By electronic bank transfer or standing order only (CMC cannot accept cheque or cash). Payments must be made directly by the property owner, not by a tenant or other third party.
+
+If you have recently made payment please disregard this notice. Should you have any queries please contact the management company.
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Management Charge Reminder &mdash; Director Summary</span>
+              <span class="eref-label">One summary sent to the directors after each reminder run, if anyone was reminded</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Dear Director,
+
+The [YYYY] management charge reminders were sent on [dd/mm/yyyy]. The following properties were reminded:
+
+Property           Received    Due so far    Behind
+[2 The Courtyard   £[amount]   £[amount]     £[amount]]
+[ ... one row per property reminded ... ]
+Total behind ([N])                           £[total]
+
+[Any property behind but on hold: [address] — behind, but on hold (not reminded)]
+[Any property behind with no email: [address] — behind, not reminded (no email on file)]
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
               <span class="eref-chip" style="background:rgba(90,26,26,0.12);color:#5a1a1a;border:1px solid rgba(90,26,26,0.25);">Farmhouse Smoke Check — Reminder</span>
               <span class="eref-label">Sent automatically on day 30 (initial) and day 40 (second reminder)</span>
               <span class="eref-arrow">&#9654;</span>
@@ -3767,6 +3849,32 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
           </tr></thead>
           <tbody id="mciList"><tr><td colspan="3" style="padding:8px 10px;color:var(--mid);">Loading&hellip;</td></tr></tbody>
         </table>
+
+        <!-- Build 1.24: Payment reminders -->
+        <div style="font-size:0.78rem;color:var(--mid);text-transform:uppercase;letter-spacing:0.05em;margin:2rem 0 0.7rem;" id="mcrTitle">Payment reminders</div>
+        <div style="max-width:640px;">
+          <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:11px;">
+            <span style="width:130px;flex:none;font-size:0.85rem;color:var(--mid);padding-top:9px;">Reminders</span>
+            <div id="mcrStatus" style="flex:1;border-radius:8px;padding:9px 12px;font-size:0.85rem;line-height:1.5;background:#f3eee3;border:1px solid rgba(122,92,62,0.2);color:var(--dark);">Loading&hellip;</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:11px;flex-wrap:wrap;">
+            <span style="width:130px;flex:none;"></span>
+            <button type="button" class="abtn abtn-muted" id="mcrSwitchBtn">Pause reminders</button>
+          </div>
+        </div>
+        <div id="mcrNote" style="font-size:0.85rem;color:var(--mid);margin:6px 0 8px;max-width:860px;"></div>
+        <table style="width:100%;max-width:860px;border-collapse:collapse;font-size:0.82rem;background:#fff;border:1px solid rgba(184,173,158,0.4);">
+          <thead><tr style="background:rgba(122,92,62,0.06);">
+            <th style="text-align:left;padding:7px 10px;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Property</th>
+            <th style="text-align:right;padding:7px 10px;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Received</th>
+            <th style="text-align:right;padding:7px 10px;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Due so far</th>
+            <th style="text-align:right;padding:7px 10px;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Behind</th>
+            <th style="text-align:center;padding:7px 10px;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">On the 10th</th>
+            <th style="text-align:center;padding:7px 10px;color:var(--mid);font-weight:600;border-bottom:1px solid rgba(184,173,158,0.3);">Hold</th>
+          </tr></thead>
+          <tbody id="mcrList"><tr><td colspan="6" style="padding:8px 10px;color:var(--mid);">Loading&hellip;</td></tr></tbody>
+        </table>
+        <div style="font-size:0.78rem;color:var(--mid);margin-top:6px;max-width:860px;line-height:1.5;">Same rule as the finance page: this year&rsquo;s payments (plus any credit into the year, less refunds) against the charge &divide; 12 for each 1st that has passed. Hold stops that property&rsquo;s reminders until it is unticked.</div>
       </div>
 
       <div class="admin-panel" id="panel-categoryref">
@@ -3957,8 +4065,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.23';
-var PAGE_DATE  = '18 Dec 2026, 19:40';
+var PAGE_BUILD = '1.24';
+var PAGE_DATE  = '19 Dec 2026, 18:15';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -7999,6 +8107,7 @@ var BH_TYPE_CHIP_MAP = {
   'Farmhouse Rent Reminder - June':    { bg:'rgba(101,67,33,0.12)', color:'#6b4226', border:'rgba(101,67,33,0.25)' },
   'Management Charge Invoice':  { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
   'Management Charge Heads-up': { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
+  'Management Charge Reminder': { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
   'Farmhouse Smoke Check \u2014 Reminder':  { bg:'rgba(90,26,26,0.12)',  color:'#5a1a1a', border:'rgba(90,26,26,0.25)' },
   'Farmhouse Smoke Check \u2014 Completed': { bg:'rgba(61,107,74,0.12)',  color:'#3a6b4a', border:'rgba(61,107,74,0.25)' },
   'Farmhouse Smoke Check \u2014 Fault':     { bg:'rgba(192,57,43,0.12)',  color:'#9a2a1a', border:'rgba(192,57,43,0.25)' },
@@ -14763,7 +14872,7 @@ function mntSendAssignEmail() {
 /* Build 1.22: Management Charge Invoices panel (code.gs Build 1.25) */
 (function(){
   var q=function(id){ return document.getElementById(id); };
-  var DATA=null, PREVIEW=[], PIDX=0, BUSY=false, BTN=null;
+  var DATA=null, PREVIEW=[], PIDX=0, BUSY=false, BTN=null, REM=null;
   function money(n){ var s=(Math.round(Number(n||0)*100)/100).toFixed(2).split('.'); s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,','); return '\u00a3'+s.join('.'); }
   function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function toast(m,t){ if(typeof showToast==='function') showToast(m,t); }
@@ -14774,13 +14883,13 @@ function mntSendAssignEmail() {
   }
   /* Build 1.23: the whole panel is read-only while it works, the pressed button
      says what it is doing and the Status box says to wait. */
-  function setBusy(on, btnId, label){
+  function setBusy(on, btnId, label, boxId){
     var panel=q('panel-mcinvoice');
     if(on){
       BUSY=true;
       if(btnId){ var b=q(btnId); BTN={ el:b, html:b.innerHTML }; b.innerHTML=label+'\u2026'; }
       adminLockForm(panel,true);
-      var box=q('mciStatus');
+      var box=q(boxId||'mciStatus');
       box.style.background='#f3eee3'; box.style.borderColor='rgba(122,92,62,0.2)'; box.style.color='var(--dark)';
       box.innerHTML='<b>'+esc(label)+'&hellip;</b> please wait';
     } else {
@@ -14788,7 +14897,53 @@ function mntSendAssignEmail() {
       if(BTN){ BTN.el.innerHTML=BTN.html; BTN=null; }
       BUSY=false;
       if(DATA){ renderStatus(); applyLock(); }
+      if(REM) renderRem();
     }
+  }
+  /* Build 1.24: payment reminders */
+  function renderRem(){
+    var r=REM; if(!r) return;
+    q('mcrTitle').textContent='Payment reminders \u2014 '+r.year;
+    var box=q('mcrStatus'), html;
+    if(r.paused){ box.style.background='#f6e9e9'; box.style.borderColor='#e0bcbc'; box.style.color='#7a2e2e';
+      html='<b>Paused</b> &mdash; no reminders will go out until you press Resume reminders. A 10th that passes while paused is skipped.';
+    } else { box.style.background='#eaf3ec'; box.style.borderColor='#b9d6c0'; box.style.color='#2f5d3c';
+      html='<b>On</b> &mdash; next check <b>'+esc(r.nextCheckLong)+'</b> (around 2pm).';
+    }
+    html+='<br>Last run: '+(r.lastRun ? esc(r.lastRun)+' &mdash; '+esc(r.lastResult) : 'none yet');
+    box.innerHTML=html;
+    q('mcrSwitchBtn').textContent = r.paused ? 'Resume reminders' : 'Pause reminders';
+    q('mcrNote').innerHTML = r.amount>0
+      ? 'As it stands today (due so far = <b>'+money(r.dueSoFar)+'</b>, i.e. '+money(r.monthly)+' &times; '+r.months+' month'+(r.months===1?'':'s')+' from 1 January '+r.year+'):'
+      : '<span style="color:#8b3a3a;">No '+r.year+' management charge is set, so no reminders will go out for '+r.year+'.</span>';
+    var pill=function(a){
+      var m={'Up to date':['#eaf3ec','#2f5d3c'],'Will be reminded':['#fbeaea','#8b3a3a'],'Held':['#f1ece3','#6b5f52'],'No email':['#fdf3dd','#7a5410'],'No charge set':['#f1ece3','#6b5f52']}[a]||['#f1ece3','#6b5f52'];
+      return '<span style="display:inline-block;border-radius:10px;padding:1px 8px;font-size:0.72rem;font-weight:600;background:'+m[0]+';color:'+m[1]+';">'+esc(a)+'</span>';
+    };
+    var td='padding:6px 10px;border-bottom:1px solid rgba(184,173,158,0.15);';
+    q('mcrList').innerHTML = r.list.map(function(p,i){
+      var shade=i%2?'background:rgba(122,92,62,0.03);':'';
+      var last = p.lastReminded ? '<div style="font-size:0.72rem;color:var(--mid);">last reminded '+esc(p.lastReminded)+'</div>' : '';
+      return '<tr style="'+shade+'"><td style="'+td+'white-space:nowrap;">'+esc(p.addr)+'</td>'
+        +'<td style="'+td+'text-align:right;">'+money(p.received)+'</td>'
+        +'<td style="'+td+'text-align:right;">'+money(p.dueSoFar)+'</td>'
+        +'<td style="'+td+'text-align:right;'+(p.behind>0?'color:#8b3a3a;font-weight:700;':'')+'">'+(p.behind>0?money(p.behind):'&mdash;')+'</td>'
+        +'<td style="'+td+'text-align:center;">'+pill(p.action)+last+'</td>'
+        +'<td style="'+td+'text-align:center;"><input type="checkbox" class="mcr-hold" data-addr="'+esc(p.addr)+'"'+(p.hold?' checked':'')+' style="width:15px;height:15px;accent-color:#7a5c3e;"></td></tr>';
+    }).join('');
+  }
+  function remSwitch(){
+    if(BUSY||!REM) return;
+    var pause=!REM.paused;
+    setBusy(true,'mcrSwitchBtn',pause?'Pausing':'Resuming','mcrStatus');
+    post({ action:'saveMCReminderSwitch', paused:pause }).then(function(d){ toast(d.message,'success'); return load(); })
+      .catch(function(e){ toast('Error: '+e.message,'error'); }).then(function(){ setBusy(false); });
+  }
+  function remHold(cb){
+    if(BUSY){ cb.checked=!cb.checked; return; }
+    setBusy(true,null,'Saving','mcrStatus');
+    post({ action:'saveMCReminderHold', addr:cb.getAttribute('data-addr'), hold:cb.checked }).then(function(d){ toast(d.message,'success'); return load(); })
+      .catch(function(e){ toast('Error: '+e.message,'error'); cb.checked=!cb.checked; }).then(function(){ setBusy(false); });
   }
   function populateYears(){
     var sel=q('mciYear'); if(sel.options.length) return;
@@ -14846,7 +15001,8 @@ function mntSendAssignEmail() {
     var y=q('mciYear').value;
     closePreview();
     var failed=null;
-    return post({ action:'readMCInvoice', year:y }).then(function(d){
+    return Promise.all([ post({ action:'readMCInvoice', year:y }), post({ action:'readMCReminders' }) ]).then(function(res){
+      var d=res[0]; REM=res[1];
       DATA=d;
       q('mciAmount').value = d.amount>0 ? Number(d.amount).toFixed(2) : '';
       q('mciSendDate').value = d.run.sendDate || '';
@@ -14854,7 +15010,7 @@ function mntSendAssignEmail() {
     }).catch(function(e){ failed=e; }).then(function(){
       if(own) setBusy(false);
       if(failed){ q('mciStatus').innerHTML='Could not load: '+esc(failed.message); }
-      else { renderStatus(); applyLock(); }
+      else { renderStatus(); applyLock(); renderRem(); }
     });
   }
   window.mciLoad=function(){ if(BUSY) return; return load(); };
@@ -14916,6 +15072,8 @@ function mntSendAssignEmail() {
     q('mciPrevBtn').addEventListener('click', function(){ if(PIDX>0){ PIDX--; showPreview(); } });
     q('mciNextBtn').addEventListener('click', function(){ if(PIDX<PREVIEW.length-1){ PIDX++; showPreview(); } });
     q('mciPreviewClose').addEventListener('click', closePreview);
+    q('mcrSwitchBtn').addEventListener('click', remSwitch);
+    q('mcrList').addEventListener('change', function(ev){ if(ev.target && ev.target.classList.contains('mcr-hold')) remHold(ev.target); });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
