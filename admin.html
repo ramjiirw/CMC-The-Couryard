@@ -1,5 +1,15 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.24 -- 19 Dec 2026, 18:15
+<!-- CMC The Courtyard -- admin.html -- Build 1.25 -- 20 Dec 2026, 19:45
+     Build 1.25: SIP Q&A questions can be switched off for the SIP (needs code.gs
+     Build 1.27). Each question has a "Show on SIP" tick box in the left column of
+     the table (saves straight away, the table locks with "Saving..."); a hidden
+     question stays in admin, greyed, with a "Hidden from SIP" badge. Edit, Add and
+     the mobile pop-up get the same tick box (ticked for new questions). Before a
+     question is hidden, admin lists any Q&A answers, Briefing sections or Sales
+     Process steps that mention it (they would show it as plain text on the SIP)
+     and asks to confirm. New "Show Hidden Only" filter; the count shows how many
+     are hidden. Admin now asks for hidden questions too (readSIPQA admin=1).
+     Nothing else changed.
      Build 1.24: Management Charge panel gains a "Payment reminders" section (needs
      code.gs Build 1.26): On / Paused status with the next check (the 10th) and the
      last run, a Pause / Resume reminders button, and a table of where each
@@ -2169,6 +2179,7 @@
           <input id="qaFilterSearch" type="text" placeholder="Search…" oninput="qaApplyFilter()" style="padding:0.3rem 0.6rem;border:1px solid #b8ad9e;border-radius:5px;font-family:Arial,sans-serif;font-size:0.82rem;background:#fff;color:#1e1a16;width:150px;outline:none;" />
           <button id="qaBioFilterBtn" onclick="qaToggleBioFilter()" style="padding:0.3rem 0.8rem;border-radius:5px;border:1px solid #b8ad9e;background:#fff;color:#6b5f52;font-family:Arial,sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;white-space:nowrap;">Bio Filter</button>
           <button id="qaReviewFilterBtn" onclick="qaToggleReviewFilter()" style="padding:0.3rem 0.8rem;border-radius:5px;border:1px solid #b8ad9e;background:#fff;color:#6b5f52;font-family:Arial,sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;white-space:nowrap;">Show Review Only</button>
+          <button id="qaHiddenFilterBtn" onclick="qaToggleHiddenFilter()" style="padding:0.3rem 0.8rem;border-radius:5px;border:1px solid #b8ad9e;background:#fff;color:#6b5f52;font-family:Arial,sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;white-space:nowrap;">Show Hidden Only</button><!-- Build 1.25 -->
           <button id="qaClearFilterBtn" onclick="qaClearFilter()" style="padding:0.3rem 0.9rem;border-radius:5px;border:none;background:#c0622a;color:white;font-family:Arial,sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;white-space:nowrap;display:none;">&#x2715; Clear</button>
           <span style="margin-left:auto;color:#7a5c3e;font-size:0.72rem;font-style:italic;">Format with the toolbar on each text box &nbsp;|&nbsp; Merge: [merge_sinking_fund], [merge_cash_total], [merge_current_management_charge]</span>
         </div>
@@ -4012,6 +4023,10 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
                 <input type="checkbox" id="qaMobileReview" style="width:18px;height:18px;cursor:pointer;accent-color:#c0622a;">
                 <span>&#9888; Flag for review</span>
               </label>
+              <label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.5rem;cursor:pointer;user-select:none;font-weight:400;color:#6b5f52;text-transform:none;letter-spacing:normal;font-size:0.85rem;"><!-- Build 1.25 -->
+                <input type="checkbox" id="qaMobileShow" checked style="width:18px;height:18px;cursor:pointer;accent-color:#3d6b4a;">
+                <span>Show on SIP</span>
+              </label>
             </div>
             <div>
               <label>Question</label>
@@ -4065,8 +4080,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.24';
-var PAGE_DATE  = '19 Dec 2026, 18:15';
+var PAGE_BUILD = '1.25';
+var PAGE_DATE  = '20 Dec 2026, 19:45';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -5994,7 +6009,7 @@ function dcOpenSale(id) {
 //   • Both = 0              → swap whole grid for "Nothing flagged" placeholder
 function dcLoadReviewCount() {
   Promise.all([
-    fetch(SCRIPT_URL + '?action=readSIPQA',       { redirect:'follow' }).then(function(r){ return r.json(); }).catch(function(){ return null; }),
+    fetch(SCRIPT_URL + '?action=readSIPQA&admin=1', { redirect:'follow' }).then(function(r){ return r.json(); }).catch(function(){ return null; }),
     fetch(SCRIPT_URL + '?action=readSIPBriefing', { redirect:'follow' }).then(function(r){ return r.json(); }).catch(function(){ return null; })
   ]).then(function(results) {
     var qaData    = results[0];
@@ -8960,7 +8975,7 @@ var _uifQaCache = null;
 function uifQaList(cb) {
   if (typeof qaAllRows !== 'undefined' && qaAllRows && qaAllRows.length) { cb(qaAllRows); return; }
   if (_uifQaCache) { cb(_uifQaCache); return; }
-  fetch(SCRIPT_URL + '?action=readSIPQA', { redirect: 'follow' })
+  fetch(SCRIPT_URL + '?action=readSIPQA&admin=1', { redirect: 'follow' })
     .then(function(r) { return r.json(); })
     .then(function(d) { _uifQaCache = (d && d.rows) ? d.rows : []; cb(_uifQaCache); })
     .catch(function() { cb(null); });
@@ -9794,15 +9809,16 @@ var qaEditIndex  = null;
 var _qaEditPanelOpen = false;
 var _qaBioFilterActive = false;
 var _qaReviewFilterActive = false;
+var _qaHiddenFilterActive = false;   // Build 1.25
 var _qaEditingRow = null; // { uiIndex, actualIndex } when an edit row is open
 var _qaSortCol   = 'topic'; // default sort by topic
 var _qaSortDir   = { topic: 'asc', question: 'asc', answer: 'asc' };
 
-function qaLoad(silent) {
+function qaLoad(silent, done) {   // Build 1.25: done() once the list has reloaded
   if (!silent) {
     document.getElementById('qaTableWrap').innerHTML = '<div style="color:#b8ad9e;font-size:0.84rem;padding:1.5rem;font-style:italic;">Loading Q&amp;A\u2026</div>';
   }
-  fetch(SCRIPT_URL + '?action=readSIPQA', { redirect: 'follow' })
+  fetch(SCRIPT_URL + '?action=readSIPQA&admin=1', { redirect: 'follow' })   // Build 1.25: includes hidden questions
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (!d || d.status !== 'ok') throw new Error(d && d.message ? d.message : 'Bad response');
@@ -9811,9 +9827,11 @@ function qaLoad(silent) {
       _qaEditPanelOpen = false;
       qaPopulateTopicFilter();
       qaApplyFilter();
+      if (done) done();
     })
     .catch(function(e){
       if (!silent) document.getElementById('qaTableWrap').innerHTML = '<div style="color:#c0392b;font-size:0.84rem;padding:1.5rem;">Failed to load Q&amp;A: ' + (e.message||'network error') + '</div>';
+      if (done) done();
     });
 }
 
@@ -9840,7 +9858,7 @@ function qaApplyFilter() {
   var topic  = document.getElementById('qaFilterTopic').value.toLowerCase().trim();
   var search = document.getElementById('qaFilterSearch').value.toLowerCase().trim();
   var clearBtn = document.getElementById('qaClearFilterBtn');
-  clearBtn.style.display = (topic || search || _qaBioFilterActive || _qaReviewFilterActive) ? 'inline-block' : 'none';
+  clearBtn.style.display = (topic || search || _qaBioFilterActive || _qaReviewFilterActive || _qaHiddenFilterActive) ? 'inline-block' : 'none';
 
   // If search looks like a Q-number (e.g. "q22", "Q22"), extract the digits for exact qaid match.
   // Plain digits like "22" also match qaid exactly, AND still match text as a fallback.
@@ -9856,7 +9874,8 @@ function qaApplyFilter() {
     return (!topic  || r.topic.toLowerCase() === topic)
         && matchSearch
         && (!_qaBioFilterActive || combined.indexOf('bio filter') !== -1)
-        && (!_qaReviewFilterActive || r.review === true);
+        && (!_qaReviewFilterActive || r.review === true)
+        && (!_qaHiddenFilterActive || r.show === false);   // Build 1.25
   });
   qaSort();
 }
@@ -9881,7 +9900,8 @@ function qaSort() {
       return 0;
     });
   }
-  document.getElementById('qaCountPill').textContent = qaFiltered.length + ' / ' + qaAllRows.length;
+  var hiddenN = qaAllRows.filter(function(r){ return r.show === false; }).length;   // Build 1.25
+  document.getElementById('qaCountPill').textContent = qaFiltered.length + ' / ' + qaAllRows.length + (hiddenN ? ' \u00b7 ' + hiddenN + ' hidden' : '');
   qaRenderTable();
 }
 
@@ -9904,6 +9924,9 @@ function qaClearFilter() {
   _qaReviewFilterActive = false;
   var revBtn = document.getElementById('qaReviewFilterBtn');
   if (revBtn) { revBtn.style.background = ''; revBtn.style.color = ''; revBtn.style.borderColor = ''; }
+  _qaHiddenFilterActive = false;   // Build 1.25
+  var hidBtn = document.getElementById('qaHiddenFilterBtn');
+  if (hidBtn) { hidBtn.style.background = ''; hidBtn.style.color = ''; hidBtn.style.borderColor = ''; }
   document.getElementById('qaClearFilterBtn').style.display = 'none';
   qaFiltered = qaAllRows.slice();
   qaSort();
@@ -9929,6 +9952,101 @@ function qaToggleReviewFilter() {
     revBtn.style.borderColor  = _qaReviewFilterActive ? '#c0622a' : '';
   }
   qaApplyFilter();
+}
+
+// Build 1.25
+function qaToggleHiddenFilter() {
+  _qaHiddenFilterActive = !_qaHiddenFilterActive;
+  var b = document.getElementById('qaHiddenFilterBtn');
+  if (b) {
+    b.style.background  = _qaHiddenFilterActive ? '#6b5f52' : '';
+    b.style.color       = _qaHiddenFilterActive ? 'white'   : '';
+    b.style.borderColor = _qaHiddenFilterActive ? '#6b5f52' : '';
+  }
+  qaApplyFilter();
+}
+
+// Build 1.25: before hiding a question, find what mentions it (Q&A, Briefing, Sales Process).
+function qaMentionsOf(n, selfIndex, cb) {
+  var re = new RegExp('(^|[^A-Za-z0-9_])Q' + n + '(?!\\d)');
+  var hits = [];
+  qaAllRows.forEach(function(r, i) {
+    if (i === selfIndex) return;
+    if (re.test(uifPlain(r.question || '')) || re.test(uifPlain(r.answer || ''))) {
+      hits.push('Q&A ' + (r.qaid != null && r.qaid !== '' ? 'Q' + r.qaid : '(no number)') + ' \u2014 ' + uifPlain(r.question || '').replace(/\s+/g, ' ').slice(0, 60));
+    }
+  });
+  var get = function(url, have) {
+    if (have && have.length) return Promise.resolve(have);
+    return fetch(SCRIPT_URL + url, { redirect:'follow' }).then(function(r){ return r.json(); })
+      .then(function(d){ return (d && d.rows) ? d.rows : []; }).catch(function(){ return null; });
+  };
+  Promise.all([
+    get('?action=readSIPBriefing', typeof briefAllRows !== 'undefined' ? briefAllRows : null),
+    get('?action=readSIPSalesProcess', typeof salesAllRows !== 'undefined' ? salesAllRows : null)
+  ]).then(function(res) {
+    var unchecked = [];
+    if (res[0] === null) unchecked.push('Briefing'); else res[0].forEach(function(b) {
+      if (re.test(uifPlain(b.title || '')) || re.test(uifPlain(b.body || ''))) hits.push('Briefing ' + (b.section_num != null ? 'section ' + b.section_num : '') + ' \u2014 ' + uifPlain(b.title || '').slice(0, 60));
+    });
+    if (res[1] === null) unchecked.push('Sales Process'); else res[1].forEach(function(sp) {
+      if (re.test(uifPlain(sp.what || '')) || re.test(uifPlain(sp.when || ''))) hits.push('Sales Process step ' + (sp.order != null ? sp.order : '') + ' \u2014 ' + uifPlain(sp.when || '').slice(0, 60));
+    });
+    cb(hits, unchecked);
+  });
+}
+
+// Build 1.25: asks before hiding when other text mentions the question. cb(true) = go ahead.
+function qaConfirmHide(row, actualIndex, cb) {
+  if (row.qaid === null || row.qaid === undefined || row.qaid === '') { cb(true); return; }
+  qaMentionsOf(row.qaid, actualIndex, function(hits, unchecked) {
+    var msg = '';
+    if (hits.length) {
+      msg = 'Q' + row.qaid + ' is mentioned in:\n\n\u2022 ' + hits.join('\n\u2022 ')
+        + '\n\nOnce Q' + row.qaid + ' is hidden, the SIP will show these mentions as plain text, not a link. You may want to reword them.';
+    }
+    if (unchecked.length) msg += (msg ? '\n\n' : '') + '(Could not check: ' + unchecked.join(' and ') + '.)';
+    if (!msg) { cb(true); return; }
+    cb(confirm(msg + '\n\nHide Q' + row.qaid + ' from the SIP anyway?'));
+  });
+}
+
+// Build 1.25: the "Show on SIP" tick box on each row -- saves straight away.
+function qaToggleShow(actualIndex, cb) {
+  var row = qaAllRows[actualIndex];
+  if (!row) return;
+  var show = cb.checked;
+  if (qaHasUnsaved()) {
+    if (!confirm('You have unsaved Q&A changes. Abandon them?')) { cb.checked = !show; return; }
+    _qaEditingRow = null; _qaEditPanelOpen = false;
+    var f = document.getElementById('qa-add-form'); if (f) f.remove();
+  }
+  var wrap = document.getElementById('panel-sipqa');   // the whole Q&A panel is read-only while it saves
+  var lbl  = cb.parentNode ? cb.parentNode.querySelector('.qa-show-lbl') : null;
+  var lblOrig = lbl ? lbl.innerHTML : '';
+  adminLockForm(wrap, true);
+  if (lbl) lbl.innerHTML = show ? 'Saving\u2026' : 'Checking\u2026';
+  var go = function(ok) {
+    if (!ok) { cb.checked = !show; adminLockForm(wrap, false); if (lbl) lbl.innerHTML = lblOrig; return; }
+    if (lbl) lbl.innerHTML = 'Saving\u2026';
+    fetch(SCRIPT_URL, { method:'POST', redirect:'follow',
+      body: JSON.stringify({ action:'setSIPQAShow', rowIndex: actualIndex + 2, qaid: row.qaid, question: row.question || '', show: show })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.status !== 'ok') throw new Error(d && d.message ? d.message : 'Save failed');
+      showToast(d.message || 'Saved', 'success');
+      _uifQaCache = null;
+      qaLoad(true, function(){ adminLockForm(wrap, false); });
+    })
+    .catch(function(e){
+      cb.checked = !show;
+      adminLockForm(wrap, false);
+      if (lbl) lbl.innerHTML = lblOrig;
+      showToast('Error: ' + (e.message || 'network error'), 'error');
+    });
+  };
+  if (show) go(true); else qaConfirmHide(row, actualIndex, go);
 }
 
 function qaIsMobile() { return window.innerWidth <= 768; }
@@ -9982,14 +10100,21 @@ function qaRenderTable() {
   qaFiltered.forEach(function(row, i) {
     var actualIndex = qaAllRows.indexOf(row);
     var rowBg = i % 2 === 0 ? '#ffffff' : '#fdfbf8';
+    var isHidden = row.show === false;   // Build 1.25
+    if (isHidden) rowBg = '#f1ede6';
 
-    html += '<tr id="qa-row-' + i + '" style="background:' + rowBg + ';border-bottom:1px solid #ddd5c8;">';
+    html += '<tr id="qa-row-' + i + '" style="background:' + rowBg + ';border-bottom:1px solid #ddd5c8;' + (isHidden ? 'color:#9a9087;' : '') + '">';
     html += '<td style="padding:0.75rem 1rem;font-size:0.78rem;vertical-align:top;border-right:1px solid #ede8e1;">';
     if (row.topic) html += '<span style="display:inline-block;background:rgba(122,92,62,0.1);color:#7a5c3e;border:1px solid rgba(122,92,62,0.2);border-radius:10px;font-size:0.68rem;font-weight:700;padding:0.15rem 0.55rem;white-space:nowrap;">' + qaEsc(row.topic) + '</span>';
     if (row.review) html += '<div style="margin-top:0.4rem;"><span style="display:inline-block;background:rgba(192,98,42,0.12);color:#c0622a;border:1px solid rgba(192,98,42,0.3);border-radius:10px;font-size:0.66rem;font-weight:700;padding:0.12rem 0.5rem;letter-spacing:0.04em;text-transform:uppercase;white-space:nowrap;">&#9888; Review</span></div>';
+    // Build 1.25: Show on SIP switch and Hidden badge
+    if (isHidden) html += '<div style="margin-top:0.4rem;"><span style="display:inline-block;background:rgba(107,95,82,0.14);color:#5b5048;border:1px solid rgba(107,95,82,0.3);border-radius:10px;font-size:0.66rem;font-weight:700;padding:0.12rem 0.5rem;letter-spacing:0.02em;white-space:nowrap;">&#128065;&#8205; Hidden from SIP</span></div>';
+    html += '<label style="display:flex;align-items:center;gap:0.35rem;margin-top:0.5rem;font-size:0.72rem;color:#6b5f52;cursor:pointer;user-select:none;white-space:nowrap;" title="Untick to hide this question from the SIP">'
+         +  '<input type="checkbox"' + (isHidden ? '' : ' checked') + ' onclick="event.stopPropagation()" onchange="qaToggleShow(' + actualIndex + ', this)" style="width:15px;height:15px;cursor:pointer;accent-color:#3d6b4a;">'
+         +  '<span class="qa-show-lbl">Show on SIP</span></label>';
     html += '</td>';
-    html += '<td style="padding:0.75rem 1rem;font-size:0.82rem;font-weight:600;color:#1e1a16;vertical-align:top;border-right:1px solid #ede8e1;">' + (row.qaid !== null && row.qaid !== undefined && row.qaid !== '' ? '<span class="qa-q-ref">Q' + qaEsc(String(row.qaid)) + '.</span> ' : '') + uifDisplayHtml(row.question) + '</td>';
-    html += '<td style="padding:0.75rem 1rem;font-size:0.82rem;color:#6b5f52;vertical-align:top;white-space:pre-wrap;border-right:1px solid #ede8e1;">' + uifDisplayHtml(row.answer) + '</td>';   // Build 1.13: shown formatted
+    html += '<td style="padding:0.75rem 1rem;font-size:0.82rem;font-weight:600;color:' + (isHidden ? '#8c8279' : '#1e1a16') + ';vertical-align:top;border-right:1px solid #ede8e1;' + (isHidden ? 'opacity:0.75;' : '') + '">' + (row.qaid !== null && row.qaid !== undefined && row.qaid !== '' ? '<span class="qa-q-ref">Q' + qaEsc(String(row.qaid)) + '.</span> ' : '') + uifDisplayHtml(row.question) + '</td>';
+    html += '<td style="padding:0.75rem 1rem;font-size:0.82rem;color:#6b5f52;vertical-align:top;white-space:pre-wrap;border-right:1px solid #ede8e1;' + (isHidden ? 'opacity:0.6;' : '') + '">' + uifDisplayHtml(row.answer) + '</td>';   // Build 1.13: shown formatted
     html += '<td style="padding:0.75rem 0.6rem;vertical-align:top;text-align:center;">';
     html += '<button class="abtn" style="font-size:0.75rem;padding:0.25rem 0.6rem;background:rgba(122,92,62,0.12);border:1px solid rgba(122,92,62,0.25);color:#7a5c3e;white-space:nowrap;" onclick="qaOpenEdit(' + actualIndex + ',' + i + ',event)">&#9998; Edit</button>';
     html += '</td></tr>';
@@ -10004,6 +10129,10 @@ function qaRenderTable() {
     html += '<label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.6rem;font-size:0.78rem;color:#6b5f52;cursor:pointer;user-select:none;">';
     html += '<input type="checkbox" id="qa-edit-review-' + i + '"' + (row.review ? ' checked' : '') + ' style="width:16px;height:16px;cursor:pointer;accent-color:#c0622a;" oninput="_qaEditingRow=_qaEditingRow||{}">';
     html += '<span>&#9888; Flag for review</span>';
+    html += '</label>';
+    html += '<label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.45rem;font-size:0.78rem;color:#6b5f52;cursor:pointer;user-select:none;">';   // Build 1.25
+    html += '<input type="checkbox" id="qa-edit-show-' + i + '"' + (row.show === false ? '' : ' checked') + ' style="width:16px;height:16px;cursor:pointer;accent-color:#3d6b4a;">';
+    html += '<span>Show on SIP</span>';
     html += '</label>';
     html += '</div>';
     html += '<div style="flex:1;min-width:200px;"><label style="display:block;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6b5f52;margin-bottom:0.25rem;">Question</label>';
@@ -10094,6 +10223,9 @@ function qaOpenDesktopAddForm() {
     + '<label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.6rem;font-size:0.78rem;color:#6b5f52;cursor:pointer;user-select:none;">'
     + '<input type="checkbox" id="qa-add-review" style="width:16px;height:16px;cursor:pointer;accent-color:#c0622a;">'
     + '<span>&#9888; Flag for review</span></label>'
+    + '<label style="display:flex;align-items:center;gap:0.4rem;margin-top:0.45rem;font-size:0.78rem;color:#6b5f52;cursor:pointer;user-select:none;">'   // Build 1.25
+    + '<input type="checkbox" id="qa-add-show" checked style="width:16px;height:16px;cursor:pointer;accent-color:#3d6b4a;">'
+    + '<span>Show on SIP</span></label>'
     + '</div>'
     + '<div style="flex:1;min-width:200px;"><label style="display:block;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6b5f52;margin-bottom:0.25rem;">Question</label>'
     + uifBoxMarkup('qa-add-question', '', 'Enter the question', '100px') + '</div>'
@@ -10118,6 +10250,8 @@ function qaSubmitAdd() {
   var answer   = (document.getElementById('qa-add-answer').value   || '').trim();
   var reviewEl = document.getElementById('qa-add-review');
   var review   = reviewEl ? reviewEl.checked : false;
+  var showEl   = document.getElementById('qa-add-show');   // Build 1.25
+  var show     = showEl ? showEl.checked : true;
   var errEl    = document.getElementById('qa-add-err');
   var saveBtn  = document.getElementById('qa-add-save-btn');
   if (!question) { errEl.textContent = 'Question is required.'; return; }
@@ -10127,7 +10261,7 @@ function qaSubmitAdd() {
   var formEl = document.getElementById('qa-add-form');
   adminLockForm(formEl, true);   // Build 1.14: read-only while saving
   fetch(SCRIPT_URL, { method:'POST', redirect:'follow',
-    body: JSON.stringify({ action:'addSIPQARow', question:question, answer:answer, topic:topic, review:review })
+    body: JSON.stringify({ action:'addSIPQARow', question:question, answer:answer, topic:topic, review:review, show:show })
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
@@ -10149,6 +10283,8 @@ function qaSaveRow(actualIndex, uiIndex, evt) {
   var answer   = (document.getElementById('qa-edit-answer-'   + uiIndex).value || '').trim();
   var reviewEl = document.getElementById('qa-edit-review-' + uiIndex);
   var review   = reviewEl ? reviewEl.checked : false;
+  var showEl   = document.getElementById('qa-edit-show-' + uiIndex);   // Build 1.25
+  var show     = showEl ? showEl.checked : true;
   var errEl    = document.getElementById('qa-edit-err-' + uiIndex);
   var saveBtn  = document.getElementById('qa-save-' + uiIndex);
   if (!question) { errEl.textContent = 'Question is required.'; return; }
@@ -10158,8 +10294,12 @@ function qaSaveRow(actualIndex, uiIndex, evt) {
   var formEl = document.getElementById('qa-edit-row-' + uiIndex);
   adminLockForm(formEl, true);   // Build 1.14: read-only while saving
   var orig = qaAllRows[actualIndex] || {};   // Build 1.16: which question this is, so code.gs saves the right one
+  // Build 1.25: hiding it? check what mentions it first
+  var hiding = orig.show !== false && !show;
+  (hiding ? new Promise(function(res){ qaConfirmHide(orig, actualIndex, res); }) : Promise.resolve(true)).then(function(ok) {
+  if (!ok) { adminLockForm(formEl, false); saveBtn.disabled = false; saveBtn.innerHTML = '&#128190; Save'; return; }
   fetch(SCRIPT_URL, { method:'POST', redirect:'follow',
-    body: JSON.stringify({ action:'updateSIPQARow', rowIndex: actualIndex + 2, matchQaid: orig.qaid, matchQuestion: orig.question || '', question:question, answer:answer, topic:topic, review:review })
+    body: JSON.stringify({ action:'updateSIPQARow', rowIndex: actualIndex + 2, matchQaid: orig.qaid, matchQuestion: orig.question || '', question:question, answer:answer, topic:topic, review:review, show:show })
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
@@ -10176,6 +10316,7 @@ function qaSaveRow(actualIndex, uiIndex, evt) {
     errEl.textContent = 'Error: ' + (e.message || 'network error');
     saveBtn.disabled = false; saveBtn.textContent = '&#128190; Save';
   });
+  });   // Build 1.25: end of hide check
 }
 
 function qaDeleteRow(actualIndex, evt) {
@@ -10226,12 +10367,14 @@ function qaOpenMobileModal(actualIndex) {
     document.getElementById('qaMobileQuestion').value = '';
     document.getElementById('qaMobileAnswer').value   = '';
     document.getElementById('qaMobileReview').checked = false;
+    document.getElementById('qaMobileShow').checked   = true;   // Build 1.25
   } else {
     var row = qaAllRows[actualIndex];
     document.getElementById('qaMobileTopic').value    = row.topic    || '';
     document.getElementById('qaMobileQuestion').value = row.question || '';
     document.getElementById('qaMobileAnswer').value   = row.answer   || '';
     document.getElementById('qaMobileReview').checked = row.review === true;
+    document.getElementById('qaMobileShow').checked   = row.show !== false;   // Build 1.25
   }
   document.getElementById('qaMobileSaveBtn').disabled = false;
   document.getElementById('qaMobileSaveBtn').textContent = 'Save';
@@ -10254,6 +10397,7 @@ function qaMobileSave() {
   var question = (document.getElementById('qaMobileQuestion').value || '').trim();
   var answer   = (document.getElementById('qaMobileAnswer').value   || '').trim();
   var review   = document.getElementById('qaMobileReview').checked === true;
+  var show     = document.getElementById('qaMobileShow').checked === true;   // Build 1.25
   var errEl    = document.getElementById('qaMobileErr');
   var saveBtn  = document.getElementById('qaMobileSaveBtn');
   if (!question) { errEl.textContent = 'Question is required.'; return; }
@@ -10263,8 +10407,13 @@ function qaMobileSave() {
   var formEl = document.querySelector('#qaMobileModal .qa-mobile-box');
   adminLockForm(formEl, true);   // Build 1.14: read-only while saving
   var payload = qaEditIndex === null
-    ? { action:'addSIPQARow',    question:question, answer:answer, topic:topic, review:review }
-    : { action:'updateSIPQARow', rowIndex: qaEditIndex + 2, matchQaid: (qaAllRows[qaEditIndex] || {}).qaid, matchQuestion: (qaAllRows[qaEditIndex] || {}).question || '', question:question, answer:answer, topic:topic, review:review };   // Build 1.16: match fields
+    ? { action:'addSIPQARow',    question:question, answer:answer, topic:topic, review:review, show:show }
+    : { action:'updateSIPQARow', rowIndex: qaEditIndex + 2, matchQaid: (qaAllRows[qaEditIndex] || {}).qaid, matchQuestion: (qaAllRows[qaEditIndex] || {}).question || '', question:question, answer:answer, topic:topic, review:review, show:show };
+  // Build 1.25: hiding it? check what mentions it first
+  var origM = qaEditIndex === null ? null : (qaAllRows[qaEditIndex] || {});
+  var hidingM = origM && origM.show !== false && !show;
+  (hidingM ? new Promise(function(res){ qaConfirmHide(origM, qaEditIndex, res); }) : Promise.resolve(true)).then(function(ok) {
+  if (!ok) { adminLockForm(formEl, false); saveBtn.disabled = false; saveBtn.textContent = 'Save'; return; }   // Build 1.16: match fields
   fetch(SCRIPT_URL, { method:'POST', redirect:'follow', body: JSON.stringify(payload) })
   .then(function(r){ return r.json(); })
   .then(function(d){
@@ -10278,6 +10427,7 @@ function qaMobileSave() {
     errEl.textContent = 'Error: ' + (e.message || 'network error');
     saveBtn.disabled = false; saveBtn.textContent = 'Save';
   });
+  });   // Build 1.25: end of hide check
 }
 
 function qaMobileDelete() {
