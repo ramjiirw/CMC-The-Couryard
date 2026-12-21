@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.26 -- 21 Dec 2026, 16:20
+<!-- CMC The Courtyard -- admin.html -- Build 1.27 -- 21 Dec 2026, 16:30
+     Build 1.27: Sales Checklist N/A is now a tick box labelled "N/A" beside the
+     item, replacing the 1.26 N/A button. Tick it for not applicable; untick it to
+     undo. Only one of the two boxes can be ticked: while N/A is ticked the main
+     box is greyed out, and while the main box is ticked the N/A box is greyed
+     out. Saving, counts and code.gs (1.28) are unchanged. Nothing else changed.
      Build 1.26: Sales Checklist -- N/A (needs code.gs Build 1.28). Items whose
      template has "N/A allowed" ticked (for now only "RX1 and RX3 signed and sent
      to seller's solicitor") show an N/A button next to the item. Pressing it
@@ -1221,11 +1226,11 @@
   .sck-item textarea.sck-note { width:100%; padding:0.3rem 0.45rem; border:1px solid #ddd5c8; border-radius:4px; font-size:0.78rem; font-family:Arial,sans-serif; color:var(--dark); background:#fff; line-height:1.4; resize:none; overflow:hidden; min-height:1.9rem; display:block; }
   .sck-item textarea.sck-note:focus { outline:none; border-color:var(--accent2); }
   .sck-item textarea.sck-note:disabled { background:#f5f0e8; color:var(--mid); }
-  /* Build 1.26: N/A button and N/A rows */
-  .sck-na-btn { font-size:0.72rem; font-weight:700; font-family:Arial,sans-serif; background:#fff; color:var(--mid); border:1px solid #c8bfb4; border-radius:10px; padding:0.05rem 0.55rem; margin-left:0.45rem; cursor:pointer; vertical-align:1px; }
-  .sck-na-btn:hover:not(:disabled) { border-color:var(--mid); color:var(--dark); }
-  .sck-na-btn.on { background:#6b5f52; color:#fff; border-color:#6b5f52; }
-  .sck-na-btn:disabled { cursor:default; opacity:0.7; }
+  /* Build 1.27: N/A tick box (replaces the 1.26 button) */
+  .sck-na-lbl { display:inline-flex; align-items:center; gap:0.3rem; margin-left:0.6rem; font-size:0.82rem; font-weight:700; color:var(--dark); cursor:pointer; user-select:none; vertical-align:middle; white-space:nowrap; }
+  .sck-na-lbl input { width:18px; height:18px; margin:0; cursor:pointer; }
+  .sck-na-lbl.off { color:#b8ad9e; cursor:default; }
+  .sck-na-lbl.off input { cursor:default; }
   .sck-item.sck-na .sck-item-label { text-decoration:none; color:var(--mid); font-style:italic; }
   .sck-farm { font-size:0.72rem; background:#f3ede4; color:var(--accent); border:1px solid rgba(122,92,62,0.2); border-radius:4px; padding:0 0.35rem; margin-left:0.35rem; }
   .sck-reminder { margin-top:0.4rem; background:#eaf1f7; border-left:3px solid #6090b0; border-radius:4px; padding:0.4rem 0.6rem; font-size:0.78rem; color:#2d5a78; }
@@ -4094,8 +4099,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.26';
-var PAGE_DATE  = '21 Dec 2026, 16:20';
+var PAGE_BUILD = '1.27';
+var PAGE_DATE  = '21 Dec 2026, 16:30';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -11681,9 +11686,11 @@ function sckRenderSale() {
         extra = '<div class="sck-reminder" id="sckPinnedBox">' + sckPinnedHtml() + '</div>';
       }
       h += '<div class="sck-item' + (it.done ? ' sck-done' : '') + (it.na ? ' sck-na' : '') + '" id="sck-item-' + i + '">'
-        + '<div class="sck-numcell"><span class="sck-num">' + (++itemNo) + '</span><input type="checkbox"' + (it.done && !it.na ? ' checked' : '') + (ro ? ' disabled' : '') + ' onchange="sckTick(' + i + ', this.checked)"></div>'
+        + '<div class="sck-numcell"><span class="sck-num">' + (++itemNo) + '</span><input type="checkbox" class="sck-main-cb"' + (it.done && !it.na ? ' checked' : '') + ((ro || it.na) ? ' disabled' : '') + ' onchange="sckTick(' + i + ', this.checked)"></div>'
         + '<div class="sck-item-text"><span class="sck-item-label">' + sckEsc(it.item) + '</span>'
-        +   ((it.naAllowed || it.na) ? '<button type="button" class="sck-na-btn' + (it.na ? ' on' : '') + '"' + (ro ? ' disabled' : '') + ' onclick="sckNA(' + i + ')" title="Not applicable for this sale">N/A</button>' : '')   // Build 1.26
+        +   ((it.naAllowed || it.na)   // Build 1.27: N/A tick box
+              ? '<label class="sck-na-lbl' + ((it.done && !it.na) ? ' off' : '') + '" title="Tick if not applicable for this sale"><input type="checkbox" class="sck-na-cb"' + (it.na ? ' checked' : '') + ((ro || (it.done && !it.na)) ? ' disabled' : '') + ' onchange="sckNA(' + i + ', this.checked)">N/A</label>'
+              : '')
         +   (it.farmhouse ? '<span class="sck-farm">Farmhouse</span>' : '')
         +   (it.hint ? '<span class="sck-hint">' + sckEsc(it.hint) + '</span>' : '') + extra
         +   '<span class="sck-row-status"></span></div>'
@@ -11850,9 +11857,16 @@ function sckRefreshItemRow(i) {
   var it = s.items[i], el = document.getElementById('sck-item-' + i);
   if (!el) return;
   el.classList.toggle('sck-done', !!it.done);
-  el.classList.toggle('sck-na', !!it.na);   // Build 1.26
-  var cb = el.querySelector('input[type=checkbox]'); if (cb) cb.checked = !!it.done && !it.na;
-  var nb = el.querySelector('.sck-na-btn'); if (nb) nb.classList.toggle('on', !!it.na);
+  el.classList.toggle('sck-na', !!it.na);
+  // Build 1.27: only one of the two boxes can be ticked; the other greys out
+  var cb = el.querySelector('input.sck-main-cb');
+  if (cb) { cb.checked = !!it.done && !it.na; cb.disabled = !!it.na; }
+  var nb = el.querySelector('input.sck-na-cb');
+  if (nb) {
+    nb.checked = !!it.na;
+    nb.disabled = !!it.done && !it.na;
+    if (nb.parentNode) nb.parentNode.classList.toggle('off', !!it.done && !it.na);
+  }
   var sel = el.querySelector('.sck-c-who select');
   if (sel) {
     var who = it.doneBy || '';
@@ -11865,11 +11879,11 @@ function sckRefreshItemRow(i) {
   if (nt && document.activeElement !== nt) { nt.value = it.note || ''; sckAutoGrow(nt); }
 }
 
-// Build 1.26: N/A on/off. N/A counts as done; pressing it again clears it.
-function sckNA(i) {
+// Build 1.27: N/A tick box. Ticked = not applicable (counts as done); unticked = not done.
+function sckNA(i, on) {
   var s = sckSale(sckCurrentId); if (!s) return;
   var it = s.items[i];
-  var ch = it.na ? { na: false, done: false } : { na: true, done: true };
+  var ch = on ? { na: true, done: true } : { na: false, done: false };
   if (ch.na && !it.doneBy && sckLastWho) ch.doneBy = sckLastWho;
   sckSaveItem(i, ch);
 }
