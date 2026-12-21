@@ -10,6 +10,9 @@
     - The password box now sits in a real form with an invisible, fixed
       username, so phones and Chrome offer to save the water password.
     - Build number and date shown in the header logo tooltip.
+  Build 1.01 (21 Dec 2026): the 24-hour lock after a full submission is switched
+    back on (it had been left off after testing). The "loading previous readings"
+    note is cleared when the locked summary shows.
 -->
 <html lang="en">
 <head>
@@ -453,8 +456,8 @@ const AUTH_KEY = 'cmc_water_auth';
 const SUBMITTER_KEY = 'cmc_water_submitter';
 const CUSTOM_NAMES_KEY = 'cmc_water_custom_names';
 const DEFAULT_NAMES = ['Director', 'Simon Turner', 'Ian Morrison'];
-const PAGE_BUILD = '1.00';
-const PAGE_DATE = '21 Dec 2026, 19:00';
+const PAGE_BUILD = '1.01';
+const PAGE_DATE = '21 Dec 2026, 19:05';
 const REMEMBER_KEY = 'cmc_water_remember';   // Build 1.00: set only from the Home Screen shortcut
 
 // 14 properties never change. Baked in for instant render. Meter numbers from ResidentMap.
@@ -810,8 +813,9 @@ function loadWaterData() {
       });
       waterData.lock = d.lock || { locked: false };
 
-      // LOCK DISABLED FOR TESTING - uncomment to re-enable
-      // if (waterData.lock.locked) { renderLockedState(); return; }
+      // Build 1.01: lock switched back on -- for 24 hours after a full submission the page
+      // shows the submitted summary instead of the form (one-off readings still allowed)
+      if (waterData.lock.locked) { hidePrevLoadNote(); renderLockedState(); return; }
 
       // Update each card's "Previous" display in place (no full re-render)
       updatePreviousReadingsInDom();
