@@ -1,5 +1,14 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- cmcbiofilter.html -- Build 1.22 -- 29 Oct 2026, 17:49
+<!-- CMC The Courtyard -- cmcbiofilter.html -- Build 1.23 -- 21 Dec 2026, 15:10
+     Build 1.23: quick-check mode for the Home Screen "Bio Check" icon. Opened
+     as cmcbiofilter.html?quick=1 the page shows only the check form: it opens
+     straight away with "Checked By" preset to CMC Director (and set again after
+     each save), a "Quick check / last check" line at the top, and everything
+     else hidden (prohibited substances, servicing, documents, RLF, previous
+     checks). The header button becomes "Full Bio page". In quick mode only, the
+     page names itself "Bio Check" with biocheck-icon.png as its Home Screen icon
+     and opens full screen. All the check's rules are unchanged. Works with the
+     auth.js / index.html "keep me signed in on this phone" change.
      Build 1.22: the logo's hover tooltip now shows the date and time of the
      build on a second line.
      The build number identifies the change, not the file, so it only moves in
@@ -11,6 +20,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CMC The Courtyard — CMC Bio Filter</title>
+<script>
+  /* Build 1.23: quick-check mode (?quick=1) -- set before anything draws, so
+     the hidden sections never flash. Home Screen name, icon and full-screen
+     tags are only added in quick mode, so the normal page is unchanged. */
+  var BIO_QUICK = /[?&]quick=1(&|$)/.test(location.search);
+  if (BIO_QUICK) {
+    document.documentElement.classList.add('bio-quick');
+    document.title = 'Bio Check';
+    [['meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }],
+     ['meta', { name: 'mobile-web-app-capable', content: 'yes' }],
+     ['meta', { name: 'apple-mobile-web-app-title', content: 'Bio Check' }],
+     ['meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black' }],
+     ['link', { rel: 'apple-touch-icon', href: 'biocheck-icon.png' }]
+    ].forEach(function(t) {
+      var el = document.createElement(t[0]);
+      Object.keys(t[1]).forEach(function(k) { el.setAttribute(k, t[1][k]); });
+      document.head.appendChild(el);
+    });
+  }
+</script>
 <script src="auth.js"></script>
 <style>
   :root {
@@ -483,6 +512,21 @@
     .bio-reset { width: 100%; }
   }
 </style>
+<style>
+  /* Build 1.23: quick-check mode -- only the check form */
+  html.bio-quick .page-header,
+  html.bio-quick .prohibited-panel,
+  html.bio-quick .finance-section:not(.bio-checks-section),
+  html.bio-quick #toggle-biohistory,
+  html.bio-quick #panel-biohistory { display: none !important; }
+  .bio-quick-banner { display: none; }
+  html.bio-quick .bio-quick-banner {
+    display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+    background: #2f5d3c; color: #fff; font-family: Arial, sans-serif; font-size: 0.82rem; font-weight: 600;
+    padding: 0.55rem 0.9rem; border-radius: 8px; margin: 0 0 0.75rem;
+  }
+  html.bio-quick .bio-quick-banner .bq-last { font-weight: 400; opacity: 0.92; }
+</style>
 </head>
 <body>
 
@@ -496,7 +540,8 @@
     </div>
   </div>
   <div>
-    <a class="btn-back" href="main.html">⬅ Back to Home</a>
+    <a class="btn-back" href="main.html" id="bio-back-btn">⬅ Back to Home</a>
+    <script>/* Build 1.23 */ if (BIO_QUICK) { var _bb = document.getElementById('bio-back-btn'); _bb.href = 'cmcbiofilter.html'; _bb.innerHTML = '&#8962; Full Bio page'; }</script>
   </div>
 </header>
 
@@ -597,7 +642,8 @@
   </div>
 
   <!-- Bio Filter Checks -->
-  <div class="finance-section">
+  <div class="finance-section bio-checks-section"><!-- Build 1.23: class kept visible in quick mode -->
+    <div class="bio-quick-banner" id="bio-quick-banner"><span>&#9889; Quick check</span><span class="bq-last" id="bio-quick-last"></span></div>
     <h3 class="section-heading">Bio Filter Checks</h3>
 
     <!-- Bar 1: record a check. Carries the colour states and the pills, since
@@ -695,8 +741,8 @@
   /* Build number -- shown when the mouse rests on the logo, so you can tell
      at a glance whether the browser has picked up the latest version. */
   var PAGE_FILE  = 'cmcbiofilter.html';
-  var PAGE_BUILD = '1.22';
-  var PAGE_DATE  = '29 Oct 2026, 17:49';
+  var PAGE_BUILD = '1.23';
+  var PAGE_DATE  = '21 Dec 2026, 15:10';
   (function() {
     var logo = document.querySelector('.header-brand img');
     if (logo) logo.title = PAGE_FILE + ' \u00b7 Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -1431,12 +1477,33 @@
     updateBioButtons();
   }
 
+  /* Build 1.23: in quick mode the check is always by CMC Director, unless
+     another property is tapped. */
+  function bioQuickPreset() {
+    if (!BIO_QUICK || bioState.checkedBy) return;
+    if (bioState.checkers.indexOf('CMC Director') !== -1) bioState.checkedBy = 'CMC Director';
+  }
+
+  /* Build 1.23: the "Quick check -- last check" line at the top in quick mode */
+  function bioQuickBanner() {
+    if (!BIO_QUICK) return;
+    var el = document.getElementById('bio-quick-last');
+    if (!el) return;
+    var last = bioState.checks[0];
+    if (!last) { el.textContent = 'No checks yet'; return; }
+    var txt = 'Last check: ' + bioDateShort(last.date);
+    var days = bioDaysSince(last.date);
+    if (days !== null) txt += days <= 0 ? ' (today)' : (days === 1 ? ' (yesterday)' : ' (' + days + ' days ago)');
+    el.textContent = txt;
+  }
+
   function resetBioForm() {
     bioState.items = bioDefaults();
     bioState.presets = [];
     bioState.otherText = '';
     bioState.actions = {};
     bioState.checkedBy = '';
+    bioQuickPreset();   /* Build 1.23 */
     var box = document.getElementById('bio-other-text');
     if (box) { box.value = ''; box.style.display = 'none'; }
     renderBioCheckers();
@@ -1975,14 +2042,14 @@
      page. Scrolls deliberately -- unlike the auto-open we dropped at 1.04,
      here the section is exactly what they asked for. */
   function bioOpenFromHash() {
-    if (location.hash !== '#biochecks') return;
+    if (location.hash !== '#biochecks' && !BIO_QUICK) return;   /* Build 1.23: quick mode always opens it */
     var btn   = document.getElementById('toggle-biochecks');
     var panel = document.getElementById('panel-biochecks');
     if (!btn || !panel || panel.classList.contains('open')) return;
     panel.classList.add('open');
     btn.classList.add('open');
     btn.setAttribute('aria-expanded', 'true');
-    if (btn.scrollIntoView) btn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!BIO_QUICK && btn.scrollIntoView) btn.scrollIntoView({ behavior: 'smooth', block: 'start' });   /* Build 1.23: quick mode stays at the top */
   }
 
   function bioUnlockBars() {
@@ -1997,6 +2064,8 @@
        pointing at the wrong check. Start closed; expand all is one tap. */
     bioState.openRows = {};
     if (!bioState.upd.saving && bioState.upd.key !== bioLatestKey()) bioState.upd = bioUpdNew();
+    bioQuickPreset();   /* Build 1.23: CMC Director in quick mode */
+    bioQuickBanner();
     renderBioCheckers();
     renderBioItems();   /* the pump checklist depends on the history */
     renderBioResults();

@@ -100,9 +100,13 @@
     <div class="pw-field">
       <input type="password" id="pwInput" placeholder="Enter password to access" onkeydown="if(event.key==='Enter')checkPassword()">
     </div>
+    <!-- 21 Dec 2026: only shown when signing in from the bio quick-check link -->
+    <label id="rememberWrap" style="display:none;align-items:center;justify-content:center;gap:8px;margin:10px 0 4px;color:#e8dcc8;font-family:Arial,sans-serif;font-size:0.85rem;cursor:pointer;user-select:none;">
+      <input type="checkbox" id="rememberMe" checked style="width:18px;height:18px;accent-color:#c4956a;cursor:pointer;"> Keep me signed in on this phone
+    </label>
     <div class="pw-error" id="pwError"></div>
     <button class="login-btn" onclick="checkPassword()">ENTER THE COURTYARD</button>
-    <p class="session-msg">You will be logged out<br>after 30 minutes of inactivity</p>
+    <p class="session-msg" id="sessionMsg">You will be logged out<br>after 30 minutes of inactivity</p>
   </div>
 </div>
 
@@ -115,6 +119,17 @@ const CONFIG = {
 };
 
 var portalPassword = null;
+
+// 21 Dec 2026: signing in from the bio quick-check link (cmcbiofilter.html?quick=1)
+// offers "Keep me signed in on this phone" and returns there afterwards.
+// Every other sign-in is unchanged (box hidden, always goes to main.html).
+var RETURN_TO  = sessionStorage.getItem('cyard_return_to') || '';
+var FROM_QUICK = /[?&]quick=1(&|#|$)/.test(RETURN_TO) && RETURN_TO.charAt(0) === '/';
+if (FROM_QUICK) {
+  document.getElementById('rememberWrap').style.display = 'flex';
+  document.getElementById('sessionMsg').innerHTML = 'Ticked: you stay signed in on this phone<br>Unticked: logged out after 30 minutes of inactivity';
+}
+function afterLoginUrl() { return FROM_QUICK ? RETURN_TO : CONFIG.defaultRedirect; }
 
 // Fetch password from sheet on load. Once that returns, the password field
 // unlocks and we kick off a background prefetch of the dashboard data so
@@ -166,8 +181,12 @@ function checkPassword() {
   if (val.toLowerCase() === portalPassword.toLowerCase()) {
     sessionStorage.setItem('cyard_auth', '1');
     sessionStorage.setItem('cyard_last_active', Date.now().toString());
+    if (FROM_QUICK && document.getElementById('rememberMe').checked) {
+      try { localStorage.setItem('cyard_remember', '1'); } catch (e) {}
+    }
+    var dest = afterLoginUrl();
     sessionStorage.removeItem('cyard_return_to');
-    window.location.href = CONFIG.defaultRedirect;
+    window.location.href = dest;
   } else {
     err.textContent = 'Incorrect password — please try again.';
     const inp = document.getElementById('pwInput');
@@ -184,9 +203,17 @@ function checkPassword() {
   const lastActive = parseInt(sessionStorage.getItem('cyard_last_active') || '0');
   const idleMs = CONFIG.idleMinutes * 60 * 1000;
 
-  if (auth === '1' && (Date.now() - lastActive) < idleMs) {
+  var remembered = false;
+  try { remembered = localStorage.getItem('cyard_remember') === '1'; } catch (e) {}
+
+  if ((auth === '1' && (Date.now() - lastActive) < idleMs) || remembered) {
+    if (remembered) {
+      sessionStorage.setItem('cyard_auth', '1');
+      sessionStorage.setItem('cyard_last_active', Date.now().toString());
+    }
+    var dest = afterLoginUrl();
     sessionStorage.removeItem('cyard_return_to');
-    window.location.href = CONFIG.defaultRedirect;
+    window.location.href = dest;
   }
 })();
 </script>
