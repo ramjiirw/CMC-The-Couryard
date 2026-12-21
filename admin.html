@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.25 -- 20 Dec 2026, 19:45
+<!-- CMC The Courtyard -- admin.html -- Build 1.26 -- 21 Dec 2026, 16:20
+     Build 1.26: Sales Checklist -- N/A (needs code.gs Build 1.28). Items whose
+     template has "N/A allowed" ticked (for now only "RX1 and RX3 signed and sent
+     to seller's solicitor") show an N/A button next to the item. Pressing it
+     marks the item not applicable: the row shows N/A with the date and who, the
+     tick box is cleared, and it counts as done for "x of y", the stage counts,
+     the home card and Mark sale complete. Press N/A again (or tick the box) to
+     change it. Checklist Template gets an "N/A allowed" column. Nothing else
+     changed.
      Build 1.25: SIP Q&A questions can be switched off for the SIP (needs code.gs
      Build 1.27). Each question has a "Show on SIP" tick box in the left column of
      the table (saves straight away, the table locks with "Saving..."); a hidden
@@ -1213,6 +1221,12 @@
   .sck-item textarea.sck-note { width:100%; padding:0.3rem 0.45rem; border:1px solid #ddd5c8; border-radius:4px; font-size:0.78rem; font-family:Arial,sans-serif; color:var(--dark); background:#fff; line-height:1.4; resize:none; overflow:hidden; min-height:1.9rem; display:block; }
   .sck-item textarea.sck-note:focus { outline:none; border-color:var(--accent2); }
   .sck-item textarea.sck-note:disabled { background:#f5f0e8; color:var(--mid); }
+  /* Build 1.26: N/A button and N/A rows */
+  .sck-na-btn { font-size:0.72rem; font-weight:700; font-family:Arial,sans-serif; background:#fff; color:var(--mid); border:1px solid #c8bfb4; border-radius:10px; padding:0.05rem 0.55rem; margin-left:0.45rem; cursor:pointer; vertical-align:1px; }
+  .sck-na-btn:hover:not(:disabled) { border-color:var(--mid); color:var(--dark); }
+  .sck-na-btn.on { background:#6b5f52; color:#fff; border-color:#6b5f52; }
+  .sck-na-btn:disabled { cursor:default; opacity:0.7; }
+  .sck-item.sck-na .sck-item-label { text-decoration:none; color:var(--mid); font-style:italic; }
   .sck-farm { font-size:0.72rem; background:#f3ede4; color:var(--accent); border:1px solid rgba(122,92,62,0.2); border-radius:4px; padding:0 0.35rem; margin-left:0.35rem; }
   .sck-reminder { margin-top:0.4rem; background:#eaf1f7; border-left:3px solid #6090b0; border-radius:4px; padding:0.4rem 0.6rem; font-size:0.78rem; color:#2d5a78; }
   .sck-reminder ul { margin:0.2rem 0 0 1.1rem; }
@@ -4080,8 +4094,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.25';
-var PAGE_DATE  = '20 Dec 2026, 19:45';
+var PAGE_BUILD = '1.26';
+var PAGE_DATE  = '21 Dec 2026, 16:20';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -11666,9 +11680,10 @@ function sckRenderSale() {
       if (it.item === 'Pinned SIP documents updated') {
         extra = '<div class="sck-reminder" id="sckPinnedBox">' + sckPinnedHtml() + '</div>';
       }
-      h += '<div class="sck-item' + (it.done ? ' sck-done' : '') + '" id="sck-item-' + i + '">'
-        + '<div class="sck-numcell"><span class="sck-num">' + (++itemNo) + '</span><input type="checkbox"' + (it.done ? ' checked' : '') + (ro ? ' disabled' : '') + ' onchange="sckTick(' + i + ', this.checked)"></div>'
+      h += '<div class="sck-item' + (it.done ? ' sck-done' : '') + (it.na ? ' sck-na' : '') + '" id="sck-item-' + i + '">'
+        + '<div class="sck-numcell"><span class="sck-num">' + (++itemNo) + '</span><input type="checkbox"' + (it.done && !it.na ? ' checked' : '') + (ro ? ' disabled' : '') + ' onchange="sckTick(' + i + ', this.checked)"></div>'
         + '<div class="sck-item-text"><span class="sck-item-label">' + sckEsc(it.item) + '</span>'
+        +   ((it.naAllowed || it.na) ? '<button type="button" class="sck-na-btn' + (it.na ? ' on' : '') + '"' + (ro ? ' disabled' : '') + ' onclick="sckNA(' + i + ')" title="Not applicable for this sale">N/A</button>' : '')   // Build 1.26
         +   (it.farmhouse ? '<span class="sck-farm">Farmhouse</span>' : '')
         +   (it.hint ? '<span class="sck-hint">' + sckEsc(it.hint) + '</span>' : '') + extra
         +   '<span class="sck-row-status"></span></div>'
@@ -11800,7 +11815,7 @@ function sckSaveItem(i, changes) {
   var s = sckSale(sckCurrentId); if (!s) return;
   var saleId = s.saleId;
   var it = s.items[i];
-  var before = { done: it.done, doneBy: it.doneBy, note: it.note, dateDone: it.dateDone };
+  var before = { done: it.done, na: !!it.na, doneBy: it.doneBy, note: it.note, dateDone: it.dateDone };
   Object.keys(changes).forEach(function(k){ it[k] = changes[k]; });
   if (changes.done === false) it.dateDone = '';
   sckRefreshItemRow(i);
@@ -11814,7 +11829,7 @@ function sckSaveItem(i, changes) {
     alert(msg);
   }
   sckPost({ action: 'updateSaleItem', saleId: saleId, rowIndex: it._sheetRow, item: it.item,
-            done: it.done, doneBy: it.doneBy, note: it.note })
+            done: it.done, na: !!it.na, doneBy: it.doneBy, note: it.note })   // Build 1.26: na
     .then(function(r){
       if (r.status === 'ok') {
         it.dateDone = r.dateDone || '';
@@ -11835,7 +11850,9 @@ function sckRefreshItemRow(i) {
   var it = s.items[i], el = document.getElementById('sck-item-' + i);
   if (!el) return;
   el.classList.toggle('sck-done', !!it.done);
-  var cb = el.querySelector('input[type=checkbox]'); if (cb) cb.checked = !!it.done;
+  el.classList.toggle('sck-na', !!it.na);   // Build 1.26
+  var cb = el.querySelector('input[type=checkbox]'); if (cb) cb.checked = !!it.done && !it.na;
+  var nb = el.querySelector('.sck-na-btn'); if (nb) nb.classList.toggle('on', !!it.na);
   var sel = el.querySelector('.sck-c-who select');
   if (sel) {
     var who = it.doneBy || '';
@@ -11848,9 +11865,18 @@ function sckRefreshItemRow(i) {
   if (nt && document.activeElement !== nt) { nt.value = it.note || ''; sckAutoGrow(nt); }
 }
 
+// Build 1.26: N/A on/off. N/A counts as done; pressing it again clears it.
+function sckNA(i) {
+  var s = sckSale(sckCurrentId); if (!s) return;
+  var it = s.items[i];
+  var ch = it.na ? { na: false, done: false } : { na: true, done: true };
+  if (ch.na && !it.doneBy && sckLastWho) ch.doneBy = sckLastWho;
+  sckSaveItem(i, ch);
+}
+
 function sckTick(i, on) {
   var s = sckSale(sckCurrentId); if (!s) return;
-  var ch = { done: !!on };
+  var ch = { done: !!on, na: false };   // Build 1.26: a tick replaces N/A
   if (on && !s.items[i].doneBy && sckLastWho) ch.doneBy = sckLastWho;
   sckSaveItem(i, ch);
 }
@@ -11982,14 +12008,15 @@ function sckTplRender() {
       + '<td><input id="sck-te-item" type="text" value="' + sckEsc(t.item) + '" placeholder="Item"></td>'
       + '<td><input id="sck-te-hint" type="text" value="' + sckEsc(t.hint) + '" placeholder="Optional"></td>'
       + '<td class="sck-ctr"><input id="sck-te-farm" type="checkbox"' + (t.farmhouse ? ' checked' : '') + ' style="width:18px;height:18px;"></td>'
+      + '<td class="sck-ctr"><input id="sck-te-na" type="checkbox"' + (t.naAllowed ? ' checked' : '') + ' style="width:18px;height:18px;"></td>'   // Build 1.26
       + '<td class="sck-act"><button class="abtn abtn-primary sck-hdr-btn" id="sck-te-save" onclick="sckTplSave(' + (key === 'add' ? '\'add\'' : key) + ')">&#128190; Save</button>'
       + ' <button class="sck-link" onclick="sckTplCancel()">Cancel</button>'
       + '<div id="sck-te-err" style="color:#b05050;font-size:0.75rem;margin-top:0.3rem;white-space:normal;"></div></td></tr>';
   }
-  var h = '<table class="sck-tpl"><thead><tr><th style="text-align:right;">Order</th><th>Stage</th><th>Item</th><th>Hint (optional)</th><th style="text-align:center;">Farmhouse only</th><th></th></tr></thead><tbody>';
+  var h = '<table class="sck-tpl"><thead><tr><th style="text-align:right;">Order</th><th>Stage</th><th>Item</th><th>Hint (optional)</th><th style="text-align:center;">Farmhouse only</th><th style="text-align:center;">N/A allowed</th><th></th></tr></thead><tbody>';
   if (sckTplEditing === 'add') {
     var max = tpl.reduce(function(m, t){ return t.order !== null && t.order > m ? t.order : m; }, 0);
-    h += editRow({ order: max + 1, stage: stages[stages.length - 1], item: '', hint: '', farmhouse: false }, 'add');
+    h += editRow({ order: max + 1, stage: stages[stages.length - 1], item: '', hint: '', farmhouse: false, naAllowed: false }, 'add');
   }
   tpl.forEach(function(t){
     if (sckTplEditing === t._sheetRow) { h += editRow(t, t._sheetRow); return; }
@@ -11998,10 +12025,11 @@ function sckTplRender() {
       + '<td>' + sckEsc(t.item) + '</td>'
       + '<td class="sck-hint-cell">' + sckEsc(t.hint) + '</td>'
       + '<td class="sck-ctr">' + (t.farmhouse ? '&#10003;' : '') + '</td>'
+      + '<td class="sck-ctr">' + (t.naAllowed ? '&#10003;' : '') + '</td>'   // Build 1.26
       + '<td class="sck-act"><button class="sck-link" onclick="sckTplEdit(' + t._sheetRow + ')">Edit</button>'
       + '<button class="sck-link sck-del" onclick="sckTplDelete(' + t._sheetRow + ')">Delete</button></td></tr>';
   });
-  if (!tpl.length && sckTplEditing !== 'add') h += '<tr><td colspan="6" class="sck-empty">No template items. Use + Add Item.</td></tr>';
+  if (!tpl.length && sckTplEditing !== 'add') h += '<tr><td colspan="7" class="sck-empty">No template items. Use + Add Item.</td></tr>';
   h += '</tbody></table>';
   body.innerHTML = h;
   var first = document.getElementById('sck-te-item');
@@ -12028,7 +12056,8 @@ function sckTplSave(key) {
     stage: document.getElementById('sck-te-stage').value,
     item: document.getElementById('sck-te-item').value.trim(),
     hint: document.getElementById('sck-te-hint').value.trim(),
-    farmhouse: document.getElementById('sck-te-farm').checked
+    farmhouse: document.getElementById('sck-te-farm').checked,
+    naAllowed: document.getElementById('sck-te-na').checked   // Build 1.26
   };
   if (!p.item) { err.textContent = 'Enter the item text.'; return; }
   if (key === 'add') p.action = 'addSaleTemplateItem';
