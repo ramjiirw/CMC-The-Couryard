@@ -13,6 +13,8 @@
   Build 1.01 (21 Dec 2026): the 24-hour lock after a full submission is switched
     back on (it had been left off after testing). The "loading previous readings"
     note is cleared when the locked summary shows.
+  Build 1.02 (21 Dec 2026): the automatic sign-out after submitting all readings no
+    longer makes a kept-signed-in phone forget you. Only pressing Lock does.
 -->
 <html lang="en">
 <head>
@@ -456,8 +458,8 @@ const AUTH_KEY = 'cmc_water_auth';
 const SUBMITTER_KEY = 'cmc_water_submitter';
 const CUSTOM_NAMES_KEY = 'cmc_water_custom_names';
 const DEFAULT_NAMES = ['Director', 'Simon Turner', 'Ian Morrison'];
-const PAGE_BUILD = '1.01';
-const PAGE_DATE = '21 Dec 2026, 19:05';
+const PAGE_BUILD = '1.02';
+const PAGE_DATE = '21 Dec 2026, 19:10';
 const REMEMBER_KEY = 'cmc_water_remember';   // Build 1.00: set only from the Home Screen shortcut
 
 // 14 properties never change. Baked in for instant render. Meter numbers from ResidentMap.
@@ -643,10 +645,11 @@ function showWater() {
   resetIdleTimer();
 }
 
-function doLock() {
+function doLock(keepRemembered) {   // Build 1.02: true = automatic sign-out after submitting
   clearIdleTimers();
   sessionStorage.removeItem(AUTH_KEY);
-  try { localStorage.removeItem(REMEMBER_KEY); } catch (e) {}   // Build 1.00: Lock also forgets this phone
+  // Build 1.00: Lock also forgets this phone. Build 1.02: but not the automatic sign-out after submitting
+  if (!keepRemembered) { try { localStorage.removeItem(REMEMBER_KEY); } catch (e) {} }
   // Wipe state so a future login starts clean (defence in depth alongside showWater())
   waterData = null;
   pendingReadings = {};
@@ -1077,7 +1080,7 @@ function submitAllReadings() {
         isSubmitting = false;
         showToast('Submitted ' + d.count + ' readings ✓ — locking', 'success');
         // Auto-logout after successful submit so they have to log in again
-        setTimeout(doLock, 1500);
+        setTimeout(function(){ doLock(true); }, 1500);   // Build 1.02: phone stays remembered
       } else {
         isSubmitting = false;
         showToast(d.message || 'Submission failed', 'error');
