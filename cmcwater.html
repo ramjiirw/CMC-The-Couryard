@@ -15,6 +15,17 @@
     note is cleared when the locked summary shows.
   Build 1.02 (21 Dec 2026): the automatic sign-out after submitting all readings no
     longer makes a kept-signed-in phone forget you. Only pressing Lock does.
+  Build 1.03 (22 Dec 2026): (needs code.gs Build 1.31)
+    - "Submitted by" names come from the WaterSubmitters tab in the sheet, so
+      a name added on one device is on every device. "+ Add new..." saves the
+      name to the sheet from the quarterly form and, newly, from the one-off
+      pop-up (where it used to do nothing). Names saved in a browser the old way
+      are copied to the sheet once. If the list can't load, the three built-in
+      names are used.
+    - One-off reading: checked as you type and when the property changes. A
+      reading lower than the last one shows a red message and Save stays greyed
+      out; the same reading is allowed with an amber "no water used" note.
+      The quarterly form is unchanged.
 -->
 <html lang="en">
 <head>
@@ -396,7 +407,7 @@
     <div class="modal-body">
       <div class="modal-field">
         <label>Submitted by</label>
-        <select id="oneOffSubmitter" onchange="updateOneOffSaveState()">
+        <select id="oneOffSubmitter" onchange="onOneOffSubmitterChange()">
           <option value="">— Select —</option>
         </select>
       </div>
@@ -412,7 +423,7 @@
       </div>
       <div class="modal-field">
         <label>New reading <span style="color:var(--stone);font-weight:400;text-transform:none;letter-spacing:0;">(00000.000)</span></label>
-        <input type="text" inputmode="decimal" id="oneOffReading" class="meter-input" placeholder="00000.000" maxlength="9" oninput="validateMeterInput(this); updateOneOffSaveState();" onblur="if(this.value && isValidMeterFormat(this.value)) this.value = normalizeMeterValue(this.value); updateOneOffSaveState();">
+        <input type="text" inputmode="decimal" id="oneOffReading" class="meter-input" placeholder="00000.000" maxlength="9" oninput="validateMeterInput(this); checkOneOffReading(); updateOneOffSaveState();" onblur="if(this.value && isValidMeterFormat(this.value)) this.value = normalizeMeterValue(this.value); updateOneOffSaveState();">
         <div id="oneOffReadingError" style="display:none;color:#c0392b;font-size:0.78rem;margin-top:0.4rem;"></div>
       </div>
       <div class="modal-field">
@@ -458,8 +469,8 @@ const AUTH_KEY = 'cmc_water_auth';
 const SUBMITTER_KEY = 'cmc_water_submitter';
 const CUSTOM_NAMES_KEY = 'cmc_water_custom_names';
 const DEFAULT_NAMES = ['Director', 'Simon Turner', 'Ian Morrison'];
-const PAGE_BUILD = '1.02';
-const PAGE_DATE = '21 Dec 2026, 19:10';
+const PAGE_BUILD = '1.03';
+const PAGE_DATE = '22 Dec 2026, 16:00';
 const REMEMBER_KEY = 'cmc_water_remember';   // Build 1.00: set only from the Home Screen shortcut
 
 // 14 properties never change. Baked in for instant render. Meter numbers from ResidentMap.
@@ -636,6 +647,7 @@ function showWater() {
   setWelcomeMsg();
   setQuarterLabel();
   setupSubmitterDropdowns();
+  loadSubmitterNames();   // Build 1.03: shared names from the sheet
   // Render cards immediately — instant feedback
   renderReadingCards();
   // Then fetch previous readings + lock state in the background
@@ -716,9 +728,69 @@ function setQuarterLabel() {
 // ═══════════════════════════════════════════════════════════════════
 // SUBMITTER DROPDOWNS
 // ═══════════════════════════════════════════════════════════════════
+// Build 1.03: names come from the WaterSubmitters tab (loadSubmitterNames). Until
+// they arrive, or if they can't be loaded, the built-in names are used.
+var submitterNames = null;
 function getAllNames() {
-  const customNames = JSON.parse(localStorage.getItem(CUSTOM_NAMES_KEY) || '[]');
-  return DEFAULT_NAMES.concat(customNames);
+  if (submitterNames && submitterNames.length) return submitterNames.slice();
+  return DEFAULT_NAMES.slice();
+}
+
+function localCustomNames() {
+  try { return JSON.parse(localStorage.getItem(CUSTOM_NAMES_KEY) || '[]') || []; } catch (e) { return []; }
+}
+
+function postWater(payload) {
+  return fetch(SCRIPT_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) })
+    .then(function(r){ return r.json(); });
+}
+
+// Loads the shared list. Names this browser saved the old way are copied to the
+// sheet once, then forgotten locally.
+function loadSubmitterNames() {
+  const local = localCustomNames();
+  const p = local.length
+    ? postWater({ action: 'addWaterSubmitter', names: local })
+    : fetch(SCRIPT_URL + '?action=readWaterSubmitters', { redirect: 'follow' }).then(function(r){ return r.json(); });
+  p.then(function(d){
+    if (!d || d.status !== 'ok' || !d.names) return;
+    if (local.length) { try { localStorage.removeItem(CUSTOM_NAMES_KEY); } catch (e) {} }
+    submitterNames = d.names;
+    setupSubmitterDropdowns();
+  }).catch(function(){ /* keep the built-in names */ });
+}
+
+// "+ Add new..." in either list: asks for the name, saves it to the sheet and
+// selects it. The list is read-only with "Saving name..." while it saves.
+function addNewSubmitter(selectId, after) {
+  const sel = document.getElementById(selectId);
+  const newName = prompt('Enter your name:');
+  const trimmed = (newName || '').trim();
+  if (!trimmed) { sel.value = ''; if (after) after(); return; }
+  const existing = getAllNames().filter(function(n){ return n.toLowerCase() === trimmed.toLowerCase(); })[0];
+  if (existing) { sel.value = existing; if (after) after(); return; }
+  const tmp = document.createElement('option');
+  tmp.value = '__saving__'; tmp.textContent = 'Saving name\u2026';
+  sel.appendChild(tmp); sel.value = '__saving__'; sel.disabled = true;
+  if (after) after();
+  postWater({ action: 'addWaterSubmitter', names: [trimmed] }).then(function(d){
+    if (!d || d.status !== 'ok' || !d.names) throw new Error((d && d.message) || 'save failed');
+    submitterNames = d.names;
+    sel.disabled = false;
+    setupSubmitterDropdowns();
+    const saved = getAllNames().filter(function(n){ return n.toLowerCase() === trimmed.toLowerCase(); })[0] || trimmed;
+    sel.value = saved;
+    showToast('Name added for everyone', 'success');
+    if (after) after();
+  }).catch(function(){
+    // Couldn't save: use it for this reading only
+    submitterNames = getAllNames().concat([trimmed]);
+    sel.disabled = false;
+    setupSubmitterDropdowns();
+    sel.value = trimmed;
+    showToast('Couldn\u2019t save the name to the sheet \u2014 used for this reading only', 'error');
+    if (after) after();
+  });
 }
 
 function setupSubmitterDropdowns() {
@@ -726,6 +798,7 @@ function setupSubmitterDropdowns() {
   ['submitterSelectBottom', 'oneOffSubmitter'].forEach(function(id) {
     const sel = document.getElementById(id);
     if (!sel) return;
+    const keep = sel.value;   // Build 1.03: keep the current choice when the list is rebuilt
     while (sel.options.length > 1) sel.remove(1);
     allNames.forEach(function(name) {
       const opt = document.createElement('option');
@@ -735,6 +808,7 @@ function setupSubmitterDropdowns() {
     const addOpt = document.createElement('option');
     addOpt.value = '__add__'; addOpt.textContent = '+ Add new...';
     sel.appendChild(addOpt);
+    if (keep && keep !== '__add__' && keep !== '__saving__' && allNames.indexOf(keep) !== -1) sel.value = keep;
     // Do NOT pre-fill from localStorage - always start blank
   });
 }
@@ -743,19 +817,9 @@ function onSubmitterChange() {
   const sel = document.getElementById('submitterSelectBottom');
   const val = sel.value;
   if (val === '__add__') {
-    const newName = prompt('Enter your name:');
-    if (newName && newName.trim()) {
-      const trimmed = newName.trim();
-      const customNames = JSON.parse(localStorage.getItem(CUSTOM_NAMES_KEY) || '[]');
-      if (DEFAULT_NAMES.indexOf(trimmed) === -1 && customNames.indexOf(trimmed) === -1) {
-        customNames.push(trimmed);
-        localStorage.setItem(CUSTOM_NAMES_KEY, JSON.stringify(customNames));
-      }
-      setupSubmitterDropdowns();
-      sel.value = trimmed;
-    } else {
-      sel.value = '';
-    }
+    // Build 1.03: saved to the WaterSubmitters tab
+    addNewSubmitter('submitterSelectBottom', function(){ sel.classList.remove('required'); updateSubmitButtonState(); });
+    return;
   }
   sel.classList.remove('required');
   updateSubmitButtonState();
@@ -999,7 +1063,7 @@ function updateBlockCounters() {
 function updateSubmitButtonState() {
   const total = Object.keys(pendingReadings).length;
   const submitter = document.getElementById('submitterSelectBottom').value;
-  const submitterValid = submitter && submitter !== '__add__';
+  const submitterValid = submitter && submitter !== '__add__' && submitter !== '__saving__';
   const counter = document.getElementById('submitCounter');
   const hint = document.getElementById('submitHint');
   const sel = document.getElementById('submitterSelectBottom');
@@ -1213,7 +1277,42 @@ function onOneOffPropertyChange() {
     document.getElementById('oneOffPrevValue').textContent = 'No previous reading';
     panel.style.display = 'flex';
   }
+  checkOneOffReading();   // Build 1.03
   updateOneOffSaveState();
+}
+
+// Build 1.03: "+ Add new..." now works in the one-off pop-up too
+function onOneOffSubmitterChange() {
+  const sel = document.getElementById('oneOffSubmitter');
+  if (sel.value === '__add__') { addNewSubmitter('oneOffSubmitter', updateOneOffSaveState); return; }
+  updateOneOffSaveState();
+}
+
+// Build 1.03: checks the one-off reading as it's typed (and when the property
+// changes). Lower than the last reading = red message, can't save. The same
+// reading = amber note (no water used), can save. Returns 'low', 'same' or ''.
+function checkOneOffReading() {
+  const property = document.getElementById('oneOffProperty').value;
+  const readingStr = document.getElementById('oneOffReading').value.trim();
+  const el = document.getElementById('oneOffReadingError');
+  el.style.display = 'none'; el.textContent = '';
+  if (!property || !readingStr || !isValidMeterFormat(readingStr)) return '';
+  const prop = waterData.properties.find(function(p){ return p.property === property; });
+  if (!prop || prop.lastReading === null || prop.lastReading === undefined) return '';
+  const reading = parseFloat(readingStr);
+  if (reading < prop.lastReading) {
+    el.style.color = '#c0392b';
+    el.textContent = 'Reading is lower than the last reading (' + formatMeterValue(prop.lastReading) + '). Please check it.';
+    el.style.display = 'block';
+    return 'low';
+  }
+  if (reading === prop.lastReading) {
+    el.style.color = '#a0620e';
+    el.textContent = 'Same as the last reading, so no water used. Please double-check before saving.';
+    el.style.display = 'block';
+    return 'same';
+  }
+  return '';
 }
 
 function onOneOffReasonChange() {
@@ -1242,9 +1341,9 @@ function updateOneOffSaveState() {
   const readingStr = document.getElementById('oneOffReading').value.trim();
   const reason = document.getElementById('oneOffReason').value;
 
-  const submitterValid = submitter && submitter !== '__add__';
+  const submitterValid = submitter && submitter !== '__add__' && submitter !== '__saving__';
   const propertyValid = !!property;
-  const readingValid = readingStr && isValidMeterFormat(readingStr);
+  const readingValid = readingStr && isValidMeterFormat(readingStr) && checkOneOffReading() !== 'low';   // Build 1.03
   const reasonValid = !!reason;
 
   const allValid = submitterValid && propertyValid && readingValid && reasonValid;
@@ -1263,7 +1362,7 @@ function submitOneOffReading() {
   errEl.textContent = '';
   readingErr.style.display = 'none';
 
-  if (!submitter || submitter === '__add__') { errEl.textContent = 'Please select who is submitting.'; return; }
+  if (!submitter || submitter === '__add__' || submitter === '__saving__') { errEl.textContent = 'Please select who is submitting.'; return; }
   if (!property) { errEl.textContent = 'Please select a property.'; return; }
   if (!readingStr) { errEl.textContent = 'Please enter a reading.'; return; }
   if (!isValidMeterFormat(readingStr)) {
@@ -1275,8 +1374,9 @@ function submitOneOffReading() {
 
   // Lower-than-previous check
   const prop = waterData.properties.find(function(p){ return p.property === property; });
-  if (prop && prop.lastReading !== null && prop.lastReading !== undefined && reading <= prop.lastReading) {
-    readingErr.textContent = 'Reading must be greater than previous (' + formatMeterValue(prop.lastReading) + ').';
+  if (prop && prop.lastReading !== null && prop.lastReading !== undefined && reading < prop.lastReading) {   // Build 1.03: the same reading is allowed
+    readingErr.style.color = '#c0392b';
+    readingErr.textContent = 'Reading is lower than the last reading (' + formatMeterValue(prop.lastReading) + ').';
     readingErr.style.display = 'block';
     return;
   }
