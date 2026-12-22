@@ -1,5 +1,19 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.27 -- 21 Dec 2026, 16:30
+<!-- CMC The Courtyard -- admin.html -- Build 1.28 -- 22 Dec 2026, 15:00
+     Build 1.28: Sales Checklist -- money at completion (needs code.gs Build 1.30).
+     The sale gains a "Seller emails" box (filled in once from the Residents tab
+     while it still lists the sellers; kept after they leave; editable). New "On
+     completion: money" panel under the sale details: the management charge split
+     by days (completion day is the new owner's), what the sellers have paid, their
+     refund or amount due, the new owner's share, and the sellers' final water bill
+     (last quarterly reading to the Change of ownership one-off, at the last bill's
+     rates). Three emails, each previewed first and read-only while sending: to the
+     sellers (refund / amount due / statement; final water bill) and to the new
+     owner (invoice for the rest of the year, held back while the Residents tab
+     still lists the sellers). Sent emails show their date and amount and can be
+     sent again after a check. Nothing is ticked automatically. Email Reference:
+     rows and body text for the three emails; Send History: the three new types.
+     Nothing else changed.
      Build 1.27: Sales Checklist N/A is now a tick box labelled "N/A" beside the
      item, replacing the 1.26 N/A button. Tick it for not applicable; untick it to
      undo. Only one of the two boxes can be ticked: while N/A is ticked the main
@@ -1268,6 +1282,28 @@
   .sck-modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9000; align-items:flex-start; justify-content:center; padding:3rem 1rem; overflow-y:auto; }
   .sck-modal-bg.open { display:flex; }
   .sck-modal { background:#fff; border-radius:10px; width:100%; max-width:680px; box-shadow:0 12px 32px rgba(0,0,0,0.25); }
+  /* Build 1.28: On completion: money panel */
+  .sckm-note { font-weight:400; text-transform:none; letter-spacing:0; font-style:italic; color:#7a5c3e; margin-left:0.5rem; }
+  .sckm-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; padding:1rem 1.25rem 0.4rem; }
+  .sckm-card { border:1px solid #ddd5c8; border-radius:8px; overflow:hidden; background:#fff; }
+  .sckm-card-h { background:#faf7f2; padding:0.55rem 0.9rem; font-weight:700; font-size:0.82rem; color:#1e1a16; border-bottom:1px solid #ede5d6; }
+  .sckm-tbl { width:100%; border-collapse:collapse; font-size:0.84rem; }
+  .sckm-tbl td { padding:0.42rem 0.9rem; color:#6b5f52; vertical-align:top; }
+  .sckm-tbl td.sckm-val { text-align:right; color:#1e1a16; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .sckm-sub { font-size:0.74rem; color:#8a7d6e; }
+  .sckm-tbl tr.sckm-refund td { background:#e8f0e3; font-weight:700; color:#3a6b4a; }
+  .sckm-tbl tr.sckm-owe td { background:#fdf1e6; font-weight:700; color:#8a4a18; }
+  .sckm-tbl tr.sckm-split td { border-top:1px solid #ede5d6; }
+  .sckm-btns { display:flex; gap:0.5rem; flex-wrap:wrap; padding:0.7rem 0.9rem 0.3rem; border-top:1px solid #ede5d6; }
+  .sckm-btns .abtn { font-size:0.78rem; }
+  .sckm-sent { padding:0.15rem 0.9rem; font-size:0.76rem; color:#3a6b4a; font-weight:600; }
+  .sckm-wait { padding:0.25rem 0.9rem; font-size:0.76rem; color:#a0522d; font-style:italic; }
+  .sckm-warn { margin:0.5rem 0.9rem; padding:0.55rem 0.7rem; background:#fdf1e6; color:#8a4a18; border-radius:6px; font-size:0.8rem; }
+  .sckm-hint { padding:0.3rem 0.9rem 0.7rem; font-size:0.74rem; color:#8a7d6e; font-style:italic; }
+  .sckm-to { padding:0.3rem 1.25rem 1rem; font-size:0.76rem; color:var(--mid); }
+  #sckmPrevModal .sck-modal { max-width:760px; }
+  .sckm-prev-meta { padding:0.7rem 1.25rem; font-size:0.82rem; color:#4a4038; border-bottom:1px solid #ede5d6; line-height:1.6; }
+  @media (max-width:800px) { .sckm-grid { grid-template-columns:1fr; } }
   @media (max-width:800px) {
     .sck-form { grid-template-columns:1fr 1fr; }
     .sck-half, .sck-wide { grid-column:span 2; }
@@ -1986,6 +2022,9 @@
             <option>Management Charge Invoice</option>
             <option>Management Charge Heads-up</option>
             <option>Management Charge Reminder</option>
+            <option>Sale — Seller Management Charge</option>
+            <option>Sale — Final Water Bill</option>
+            <option>Sale — New Owner Management Charge</option>
             <option>Farmhouse Smoke Check — Reminder</option>
             <option>Farmhouse Smoke Check — Completed</option>
             <option>Farmhouse Smoke Check — Fault</option>
@@ -2306,6 +2345,19 @@
         </div>
       </div>
 
+      <!-- Build 1.28: sale completion email preview -->
+      <div id="sckmPrevModal" class="sck-modal-bg" onclick="if(event.target===this)sckMoneyClosePreview()">
+        <div class="sck-modal">
+          <div class="sck-hdr" style="border-radius:10px 10px 0 0;">&#9993; Email preview<span style="margin-left:auto;cursor:pointer;font-size:1.1rem;" onclick="sckMoneyClosePreview()">&times;</span></div>
+          <div class="sckm-prev-meta"><b>To:</b> <span id="sckmPrevTo"></span><br><b>Subject:</b> <span id="sckmPrevSubject"></span><div id="sckmPrevAgain" style="color:#a0522d;font-style:italic;"></div></div>
+          <iframe id="sckmPrevFrame" title="Email preview" style="width:100%;height:620px;border:0;display:block;background:#f4f4f4;"></iframe>
+          <div class="sck-foot"><span class="sck-msg" id="sckmPrevMsg" style="color:#b05050;"></span>
+            <button class="abtn abtn-muted" onclick="sckMoneyClosePreview()">Cancel</button>
+            <button class="abtn abtn-primary" id="sckmPrevSend" onclick="sckMoneySend()">&#9993; Send</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Email Reference Panel -->
       <div class="admin-panel" id="panel-emailref">
         <div class="panel-title">&#9993; Email Reference</div>
@@ -2429,6 +2481,24 @@
               <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Management Charge Reminder</span></td>
               <td style="padding:0.4rem 0.6rem;color:var(--dark);">10th of each month, around 2pm, unless reminders are paused (a 10th that passes while paused is skipped)<br><span style="font-size:0.72rem;color:var(--mid);">Each property behind with the current year&rsquo;s charge (payments plus credits against the charge &divide; 12 for each 1st passed) and not on hold gets one reminder showing what was due, what was received and the amount now due. Then one summary to the directors.</span></td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">Each property reminded (its own email(s)); one summary to the directors</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Sale &mdash; Seller Management Charge</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">Admin &rarr; Sales Checklist &rarr; a sale &rarr; On completion: money, after a preview<br><span style="font-size:0.72rem;color:var(--mid);">The sellers&rsquo; share of the year&rsquo;s charge (1 January to the day before completion, in days) against what they have paid up to completion. Refund (asks them to reply with their bank details), Amount due (with CMC&rsquo;s bank details) or Statement (nothing due). Date and amount saved on the sale.</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">The sellers&rsquo; emails saved on the sale (never their solicitor); replies go to the directors</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(60,140,180,0.12);color:#1f6680;border:1px solid rgba(60,140,180,0.25);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Sale &mdash; Final Water Bill</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">Admin &rarr; Sales Checklist &rarr; a sale &rarr; On completion: money, after a preview, once the Change of ownership reading is in<br><span style="font-size:0.72rem;color:var(--mid);">The normal water invoice in its final form: last quarterly reading to the completion reading, at the last Liscombe Park bill&rsquo;s rates, plus standing, admin and MDD for the sellers&rsquo; days. No portal button. Date and amount saved on the sale.</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">The sellers&rsquo; emails saved on the sale</td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
+              <td style="padding:0.4rem 0.6rem;white-space:nowrap;"><span style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);border-radius:4px;padding:0.1rem 0.4rem;font-size:0.72rem;font-weight:600;">Sale &mdash; New Owner Management Charge</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--dark);">Admin &rarr; Sales Checklist &rarr; a sale &rarr; On completion: money, after a preview, once the Residents tab lists the new owner<br><span style="font-size:0.72rem;color:var(--mid);">The new owner&rsquo;s share of the year&rsquo;s charge (completion day to 31 December, in days), to be paid in full within 28 days. Held back while the Residents tab still lists the sellers. Date and amount saved on the sale.</span></td>
+              <td style="padding:0.4rem 0.6rem;color:var(--mid);">The property&rsquo;s emails on the Residents tab (the new owner)</td>
               <td style="padding:0.4rem 0.6rem;color:var(--mid);">TO</td>
             </tr>
             <tr style="border-bottom:1px solid rgba(184,173,158,0.15);background:rgba(122,92,62,0.03);">
@@ -3187,6 +3257,126 @@ Total behind ([N])                           £[total]
 
 [Any property behind but on hold: [address] — behind, but on hold (not reminded)]
 [Any property behind with no email: [address] — behind, not reminded (no email on file)]
+
+[Visit the Portal button → cmcthecourtyard.com]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Sale &mdash; Seller Management Charge</span>
+              <span class="eref-label">Sent from a sale to the sellers: refund, amount due or statement</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Subject: CMC The Courtyard — Management Charge [Refund / Amount Due / Statement] — [property]
+
+Dear [sellers' first names, e.g. Jean &amp; Ken],
+
+[Property]
+
+[REFUND / AMOUNT DUE / STATEMENT]
+Management Charge | [send date]
+
+Following the sale of [property], which completed on [completion date], your share of the [YYYY] management charge covers 1 January to [day before completion]. The new owner pays from the completion date.
+
+Management charge [YYYY]          £[charge]
+Your share ([N] of [365] days)    £[share]
+Paid by you in [YYYY]             £[paid up to completion]
+[Refund due / Amount due / Balance]  £[amount / Nothing due]
+
+[Refund:] SO WE CAN PAY YOUR REFUND
+Please reply to this email with the name on the account, sort code and account number you would like the refund of £[amount] paid to. We will pay it by bank transfer within 14 days of receiving your details.
+
+[Amount due:] Please pay £[amount] within 14 days. [payment details, reference No. [n] CMC MC]
+
+[Statement:] Your payments match your share exactly, so nothing is due either way.
+
+Your final water bill is sent separately.
+
+Should you have any queries please contact the management company.
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(60,140,180,0.12);color:#1f6680;border:1px solid rgba(60,140,180,0.25);">Sale &mdash; Final Water Bill</span>
+              <span class="eref-label">Sent from a sale to the sellers: water from their last quarterly reading to completion</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Subject: CMC The Courtyard — Final Water Bill — [property]
+
+FINAL WATER BILL — Final bill — [last reading date] – [day before completion]
+
+Dear [sellers' first names],
+
+[Property]
+
+Following the sale of [property], which completed on [completion date], here is your final water bill, from your last quarterly reading to the reading taken on completion. Charges are at the rates on the most recent Liscombe Park bill.
+
+Invoice date · [send date]
+Water Meter                 [meter]
+Last Quarterly Reading      [reading] (Taken [date])
+Completion Reading          [reading] (Taken on completion, [date])
+Water Volume                [m³]
+Water Volume Charge         £[x] (at £[rate] per m³ (rate from the last bill, [Bill ID]))
+Standing Charge             £[x] (share for [N] days)
+Admin Charge                £[x] (share for [N] days)
+MDD Charge                  £[x] (share for [N] days)
+Total Final Water Charge    £[total]
+
+[Paying your water bill block, reference e.g. "No. [n] CMC Water"]
+
+Kind regards
+
+CMC The Courtyard</pre>
+            </div>
+          </div>
+
+          <div class="eref-entry">
+            <div class="eref-header" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+              <span class="eref-chip" style="background:rgba(122,92,62,0.14);color:#5e4329;border:1px solid rgba(122,92,62,0.3);">Sale &mdash; New Owner Management Charge</span>
+              <span class="eref-label">Sent from a sale to the new owner: the rest of the year, in full within 28 days</span>
+              <span class="eref-arrow">&#9654;</span>
+            </div>
+            <div class="eref-body" style="display:none;">
+              <pre class="eref-pre">Subject: CMC The Courtyard — Management Charge Invoice — [YYYY] — [property]
+
+Dear [new owner's first names],
+
+[Property]
+
+INVOICE
+Management Charge | [send date]
+
+Welcome to The Courtyard. The management charge for [YYYY] is £[charge] a year, as agreed by vote at the AGM. As you became the owner on [completion date], your share is for [completion date] to 31 December [YYYY].
+
+Management charge [YYYY]          £[charge]
+Your share ([N] of [365] days)    £[share]
+Total due                         £[share]
+
+HOW TO PAY
+Pay in full: £[share] by [send date + 28 days]
+From [YYYY+1] you can pay in full on 1 January or by standing order on the 1st of each month.
+
+PAYMENT DETAILS
+Account name     The Courtyard Management Company (Rock Lane Farm)
+Sort code        40-28-12
+Account number   41559044
+Reference        No. [n] CMC MC
+
+By electronic bank transfer only (CMC cannot accept cheque or cash). Payments must be made directly by the property owner, not by a tenant or other third party.
+
+Should you have any queries please contact the management company.
 
 [Visit the Portal button → cmcthecourtyard.com]
 
@@ -4099,8 +4289,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.27';
-var PAGE_DATE  = '21 Dec 2026, 16:30';
+var PAGE_BUILD = '1.28';
+var PAGE_DATE  = '22 Dec 2026, 15:00';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -8142,6 +8332,9 @@ var BH_TYPE_CHIP_MAP = {
   'Management Charge Invoice':  { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
   'Management Charge Heads-up': { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
   'Management Charge Reminder': { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
+  'Sale \u2014 Seller Management Charge':    { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
+  'Sale \u2014 Final Water Bill':            { bg:'rgba(60,140,180,0.12)', color:'#1f6680', border:'rgba(60,140,180,0.25)' },
+  'Sale \u2014 New Owner Management Charge': { bg:'rgba(122,92,62,0.14)', color:'#5e4329', border:'rgba(122,92,62,0.3)' },
   'Farmhouse Smoke Check \u2014 Reminder':  { bg:'rgba(90,26,26,0.12)',  color:'#5a1a1a', border:'rgba(90,26,26,0.25)' },
   'Farmhouse Smoke Check \u2014 Completed': { bg:'rgba(61,107,74,0.12)',  color:'#3a6b4a', border:'rgba(61,107,74,0.25)' },
   'Farmhouse Smoke Check \u2014 Fault':     { bg:'rgba(192,57,43,0.12)',  color:'#9a2a1a', border:'rgba(192,57,43,0.25)' },
@@ -11659,6 +11852,7 @@ function sckRenderSale() {
     + sckField('Exchange', 'exchange', s.exchange, '', ro, 'date')
     + sckField('Completion', 'completion', s.completion, '', ro, 'date')
     + '<div class="sck-fld"><label>Farmhouse?</label><input type="text" value="' + (sckIsFarmhouse(s.property) ? 'Yes — Farmhouse item included' : 'No') + '" disabled></div>'
+    + sckField('Seller emails', 'sellerEmails', s.sellerEmails || '', 'sck-wide', ro, 'text', ' <span style="text-transform:none;font-weight:400;font-style:italic;letter-spacing:0;">(filled in once from the Residents tab and kept after they leave &middot; separate with ;)</span>')   // Build 1.28
     + '<div class="sck-fld sck-wide"><label>Notes</label><textarea id="sck-f-notes" rows="2"' + (ro ? ' disabled' : '') + ' oninput="sckDetailChanged()">' + sckEsc(s.notes) + '</textarea></div>'
     + '</div>';
   if (!ro) {
@@ -11667,6 +11861,7 @@ function sckRenderSale() {
       + '<button class="abtn abtn-primary" id="sckDetailSaveBtn" onclick="sckSaveDetails()"' + (sckDetailDirty ? '' : ' disabled') + '>&#128190; Save details</button></div>';
   }
 
+  h += '<div id="sckMoneyBox" style="border-bottom:1px solid #c8bfb4;"></div>';   // Build 1.28
   h += '<div class="sck-head"><div class="sck-c-num">#</div><div>Item</div><div>Who</div><div class="sck-c-date">Date</div><div>Note</div></div>';
   var itemNo = 0; // Build 1.12: items numbered 1, 2, 3... straight through all stages
 
@@ -11713,6 +11908,169 @@ function sckRenderSale() {
   }
   card.innerHTML = h;
   card.querySelectorAll('textarea.sck-note').forEach(sckAutoGrow);
+  sckMoneyLoad();   // Build 1.28
+}
+
+// ── Build 1.28: "On completion: money" panel (code.gs Build 1.30) ──
+// Shows the management charge split and the sellers' final water bill for the
+// open sale, with three emails to preview and send. Nothing is ticked and
+// nothing goes into cmcfinances -- the checklist items are ticked by hand.
+var sckMoney = {};          // saleId -> last readSaleMoney result
+var sckMoneyPrev = null;    // { kind, saleId, data } while the preview is open
+var sckMoneyBusy = false;
+
+function sckMoneyMoney(n) {
+  var s = (Math.round(Number(n || 0) * 100) / 100).toFixed(2).split('.');
+  return '£' + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + s[1];
+}
+function sckMoneyRead(v) { return (v === null || v === undefined || v === '') ? '—' : ('0000' + Number(v).toFixed(3)).slice(-9); }
+
+function sckMoneyLoad() {
+  var s = sckSale(sckCurrentId); if (!s) return;
+  var id = s.saleId;
+  sckMoneyRender();
+  sckPost({ action: 'readSaleMoney', saleId: id }).then(function(d){
+    sckMoney[id] = d;
+    if (sckCurrentId === id) sckMoneyRender();
+  }).catch(function(e){
+    sckMoney[id] = { status: 'error', message: 'Network error: ' + (e.message || 'unknown') };
+    if (sckCurrentId === id) sckMoneyRender();
+  });
+}
+
+function sckMoneyRow(label, sub, value, cls) {
+  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + (sub ? ' <span class="sckm-sub">' + sub + '</span>' : '') + '</td><td class="sckm-val">' + value + '</td></tr>';
+}
+
+function sckMoneySentLine(when, amount, extra) {
+  return when ? '<div class="sckm-sent">&#10003; Sent ' + sckEsc(when) + (amount !== null && amount !== undefined ? ' &middot; ' + sckMoneyMoney(amount) : '') + (extra || '') + '</div>' : '';
+}
+
+function sckMoneyRender() {
+  var box = document.getElementById('sckMoneyBox'); if (!box) return;
+  var s = sckSale(sckCurrentId); if (!s) return;
+  var ro = s.status === 'Completed';
+  var d = sckMoney[s.saleId];
+  var h = '<div class="sck-section">&#163; On completion: money <span class="sckm-note">worked out from the completion date &middot; completion day counts as the new owner&rsquo;s</span></div>';
+  if (!d) { box.innerHTML = h + '<div class="sck-empty">Working out the figures&hellip;</div>'; return; }
+  if (d.status !== 'ok') { box.innerHTML = h + '<div class="sck-empty" style="color:#b05050;font-style:normal;">' + sckEsc(d.message || 'Could not load the figures.') + '</div>'; return; }
+  if (d.needCompletion) { box.innerHTML = h + '<div class="sck-empty">Enter the completion date above and press Save details to see the figures.</div>'; return; }
+  var dis = ro || sckMoneyBusy;
+  var noSellerEmail = !d.sellerEmails.length;
+
+  // Management charge
+  var mc = d.mc || {}, mh = '';
+  if (mc.error) {
+    mh = '<div class="sckm-warn">' + sckEsc(mc.error) + '</div>';
+  } else {
+    var resLabel = mc.type === 'refund' ? 'Refund to sellers' : (mc.type === 'due' ? 'Sellers owe' : 'Nothing due either way');
+    mh = '<table class="sckm-tbl">'
+      + sckMoneyRow('Sellers&rsquo; share', mc.sellerDays > 0 ? sckEsc(mc.sellerFrom) + ' &ndash; ' + sckEsc(mc.sellerTo) + ' &middot; ' + mc.sellerDays + '/' + mc.daysInYear + ' days' : 'no days', sckMoneyMoney(mc.sellerShare))
+      + sckMoneyRow('Sellers have paid in ' + mc.year, 'up to completion, from cmcfinances' + (mc.credit ? ' (incl. ' + sckMoneyMoney(mc.credit) + ' credit)' : ''), sckMoneyMoney(mc.sellerPaid))
+      + sckMoneyRow(resLabel, '', mc.type === 'none' ? '&mdash;' : sckMoneyMoney(mc.sellerAmount), mc.type === 'due' ? 'sckm-owe' : 'sckm-refund')
+      + sckMoneyRow(sckEsc(d.buyer || 'New owner') + '&rsquo;s share', sckEsc(mc.buyerFrom) + ' &ndash; ' + sckEsc(mc.buyerTo) + ' &middot; ' + mc.buyerDays + '/' + mc.daysInYear + ' days', sckMoneyMoney(mc.buyerShare), 'sckm-split')
+      + '</table>';
+    var sellerBtn = d.sent.sellerMCSent ? 'Send again to sellers' : (mc.type === 'refund' ? 'Send refund email to sellers' : (mc.type === 'due' ? 'Send amount due to sellers' : 'Send statement to sellers'));
+    var buyerBlocked = !d.buyerEmails.length || d.residentsStillSellers;
+    mh += '<div class="sckm-btns">'
+      + '<button class="abtn ' + (d.sent.sellerMCSent ? 'abtn-muted' : 'abtn-primary') + '" onclick="sckMoneyPreview(\'sellerMC\')"' + ((dis || noSellerEmail) ? ' disabled' : '') + '>&#9993; ' + sellerBtn + '</button>'
+      + '<button class="abtn ' + (d.sent.buyerMCSent ? 'abtn-muted' : 'abtn-primary') + '" onclick="sckMoneyPreview(\'buyerMC\')"' + ((dis || buyerBlocked) ? ' disabled' : '') + '>&#9993; ' + (d.sent.buyerMCSent ? 'Send again to ' + sckEsc(d.buyer || 'new owner') : 'Send invoice to ' + sckEsc(d.buyer || 'new owner')) + '</button>'
+      + '</div>'
+      + sckMoneySentLine(d.sent.sellerMCSent, d.sent.sellerMCAmount, d.sent.sellerMCType ? ' (' + sckEsc(d.sent.sellerMCType === 'refund' ? 'refund' : (d.sent.sellerMCType === 'due' ? 'amount due' : 'statement')) + ') to the sellers' : ' to the sellers')
+      + sckMoneySentLine(d.sent.buyerMCSent, d.sent.buyerMCAmount, ' to ' + sckEsc(d.buyer || 'the new owner'))
+      + (noSellerEmail ? '<div class="sckm-wait">Add the sellers&rsquo; email address(es) above first.</div>' : '')
+      + (!d.sent.buyerMCSent && d.residentsStillSellers ? '<div class="sckm-wait">' + sckEsc(d.buyer || 'New owner') + '&rsquo;s invoice is waiting: the Residents tab still lists the sellers at ' + sckEsc(d.property) + '. Update it, then send.</div>' : '')
+      + (!d.sent.buyerMCSent && !d.residentsStillSellers && !d.buyerEmails.length ? '<div class="sckm-wait">No email for ' + sckEsc(d.property) + ' on the Residents tab yet.</div>' : '')
+      + '<div class="sckm-hint">Tick the management charge items on the checklist yourself when done.</div>';
+  }
+
+  // Water
+  var w = d.water || {}, wh = '<table class="sckm-tbl">';
+  if (w.lastReading !== undefined) wh += sckMoneyRow('Last quarterly reading', sckEsc(w.lastReadingDate) + ' &middot; ' + sckEsc(w.lastQuarter), sckMoneyRead(w.lastReading));
+  if (w.needReading) {
+    wh += '</table><div class="sckm-warn">&#9888; No completion reading yet. On completion day, add it on the water page: <b>+ One-off reading &rarr; Change of ownership</b>.</div>';
+  } else if (w.completionReading !== undefined) {
+    wh += sckMoneyRow('Completion reading', 'from the water page &middot; Change of ownership &middot; ' + sckEsc(w.completionReadingDate), sckMoneyRead(w.completionReading));
+    if (w.ready) {
+      wh += sckMoneyRow(Number(w.volume).toFixed(3) + ' m&sup3; &times; ' + sckMoneyMoney(w.rate), 'rate from the last bill (' + sckEsc(w.billId) + ')', sckMoneyMoney(w.volumeCharge))
+        + sckMoneyRow('Standing, admin &amp; MDD', w.days + ' of ' + w.billDays + ' days', sckMoneyMoney(w.fixed))
+        + sckMoneyRow('Sellers owe', '', sckMoneyMoney(w.total), 'sckm-owe');
+    }
+    wh += '</table>';
+  } else {
+    wh += '</table>';
+  }
+  (w.problems || []).forEach(function(p){ wh += '<div class="sckm-warn">' + sckEsc(p) + '</div>'; });
+  wh += '<div class="sckm-btns"><button class="abtn ' + (d.sent.sellerWaterSent ? 'abtn-muted' : 'abtn-primary') + '" onclick="sckMoneyPreview(\'sellerWater\')"' + ((dis || noSellerEmail || !w.ready) ? ' disabled' : '') + '>&#9993; ' + (d.sent.sellerWaterSent ? 'Send again to sellers' : 'Send final water bill to sellers') + '</button></div>'
+    + sckMoneySentLine(d.sent.sellerWaterSent, d.sent.sellerWaterAmount, ' to the sellers')
+    + '<div class="sckm-hint">Tick the water items on the checklist yourself when done. ' + sckEsc(d.buyer || 'The new owner') + '&rsquo;s first quarterly bill will be split from this reading (coming in the next step).</div>';
+
+  box.innerHTML = h + '<div class="sckm-grid">'
+    + '<div class="sckm-card"><div class="sckm-card-h">Management charge ' + (mc.year || '') + (mc.charge ? ' &middot; ' + sckMoneyMoney(mc.charge) : '') + '</div>' + mh + '</div>'
+    + '<div class="sckm-card"><div class="sckm-card-h">&#128167; Sellers&rsquo; final water bill</div>' + wh + '</div>'
+    + '</div>'
+    + '<div class="sckm-to">Sellers&rsquo; emails go to: <b>' + (d.sellerEmails.length ? sckEsc(d.sellerEmails.join(', ')) : 'none yet') + '</b>. ' + sckEsc(d.buyer || 'New owner') + '&rsquo;s invoice goes to the Residents tab: <b>' + (d.buyerEmails.length ? sckEsc(d.buyerEmails.join(', ')) : 'none') + '</b>.</div>';
+}
+
+function sckMoneyPreview(kind) {
+  var s = sckSale(sckCurrentId); if (!s || sckMoneyBusy) return;
+  if (sckDetailDirty) { showToast('Save the sale details first', 'error'); return; }
+  sckMoneyBusy = true; sckMoneyRender();
+  sckPost({ action: 'sendSaleEmail', saleId: s.saleId, kind: kind }).then(function(d){
+    sckMoneyBusy = false; sckMoneyRender();
+    if (d.status !== 'ok') { showToast(d.message || 'Preview failed', 'error'); return; }
+    sckMoneyPrev = { kind: kind, saleId: s.saleId, data: d };
+    var m = sckMoney[s.saleId] || { sent: {} };
+    var already = kind === 'sellerMC' ? m.sent.sellerMCSent : (kind === 'sellerWater' ? m.sent.sellerWaterSent : m.sent.buyerMCSent);
+    document.getElementById('sckmPrevTo').textContent = d.to.join(', ');
+    document.getElementById('sckmPrevSubject').textContent = d.subject;
+    document.getElementById('sckmPrevAgain').textContent = already ? 'Already sent ' + already + '. Sending again emails it a second time.' : '';
+    document.getElementById('sckmPrevSend').innerHTML = '&#9993; ' + (already ? 'Send again' : 'Send');
+    document.getElementById('sckmPrevMsg').textContent = '';
+    document.getElementById('sckmPrevFrame').srcdoc = d.html;
+    adminLockForm(document.getElementById('sckmPrevModal'), false);
+    document.getElementById('sckmPrevModal').classList.add('open');
+  }).catch(function(e){
+    sckMoneyBusy = false; sckMoneyRender();
+    showToast('Network error: ' + (e.message || 'unknown'), 'error');
+  });
+}
+
+function sckMoneyClosePreview() {
+  if (sckMoneyBusy) return;
+  document.getElementById('sckmPrevModal').classList.remove('open');
+  sckMoneyPrev = null;
+}
+
+function sckMoneySend() {
+  if (!sckMoneyPrev || sckMoneyBusy) return;
+  var p = sckMoneyPrev;
+  var m = sckMoney[p.saleId] || { sent: {} };
+  var already = p.kind === 'sellerMC' ? m.sent.sellerMCSent : (p.kind === 'sellerWater' ? m.sent.sellerWaterSent : m.sent.buyerMCSent);
+  if (already && !confirm('This email was already sent ' + already + '.\n\nSend it again to ' + p.data.to.join(', ') + '?')) return;
+  var modal = document.getElementById('sckmPrevModal');
+  var btn = document.getElementById('sckmPrevSend');
+  sckMoneyBusy = true;
+  adminLockForm(modal, true);   // read-only while sending
+  btn.innerHTML = '&#9993; Sending&hellip;';
+  document.getElementById('sckmPrevMsg').textContent = 'Sending, please wait…';
+  sckPost({ action: 'sendSaleEmail', saleId: p.saleId, kind: p.kind, send: true }).then(function(d){
+    sckMoneyBusy = false;
+    if (d.status !== 'ok') {
+      adminLockForm(modal, false);
+      btn.innerHTML = '&#9993; ' + (already ? 'Send again' : 'Send');
+      document.getElementById('sckmPrevMsg').textContent = d.message || 'Send failed.';
+      return;
+    }
+    modal.classList.remove('open'); sckMoneyPrev = null;
+    showToast(d.message || 'Email sent', 'success');
+    sckMoneyLoad();
+  }).catch(function(e){
+    sckMoneyBusy = false;
+    adminLockForm(modal, false);
+    btn.innerHTML = '&#9993; ' + (already ? 'Send again' : 'Send');
+    document.getElementById('sckmPrevMsg').textContent = 'Network error: ' + (e.message || 'unknown') + '. Check Send History before trying again.';
+  });
 }
 
 function sckLeftText(left) {
@@ -11764,7 +12122,8 @@ function sckReadDetails() {
     sellerSol: v('sellerSol').trim(), sellerSolEmail: v('sellerSolEmail').trim(),
     buyerSol: v('buyerSol').trim(), buyerSolEmail: v('buyerSolEmail').trim(),
     offer: v('offer'), exchange: v('exchange'), completion: v('completion'),
-    notes: v('notes')
+    notes: v('notes'),
+    sellerEmails: v('sellerEmails').trim()   // Build 1.28
   };
 }
 
@@ -11774,6 +12133,8 @@ function sckSaveDetails() {
   var msg = document.getElementById('sckDetailMsg');
   if (d.sellerSolEmail && !sckEmailOk(d.sellerSolEmail)) { msg.style.color = '#b05050'; msg.textContent = "Seller's solicitor email doesn't look right."; return; }
   if (d.buyerSolEmail && !sckEmailOk(d.buyerSolEmail))   { msg.style.color = '#b05050'; msg.textContent = "Buyer's solicitor email doesn't look right."; return; }
+  var badSe = d.sellerEmails.split(/[;,\s]+/).filter(function(e){ return e && !sckEmailOk(e); });   // Build 1.28
+  if (badSe.length) { msg.style.color = '#b05050'; msg.textContent = 'Seller email "' + badSe[0] + '" doesn\'t look right.'; return; }
   var btn = document.getElementById('sckDetailSaveBtn');
   btn.disabled = true; btn.innerHTML = '&#128190; Saving&hellip;';
   var sckFormEl = document.querySelector('#sckSaleCard .sck-form');
