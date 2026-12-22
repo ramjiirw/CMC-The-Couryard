@@ -26,6 +26,9 @@
       reading lower than the last one shows a red message and Save stays greyed
       out; the same reading is allowed with an amber "no water used" note.
       The quarterly form is unchanged.
+  Build 1.04 (22 Dec 2026): both "Submitted by" lists show the names in
+    alphabetical order (capitals ignored), with "+ Add new..." last. The
+    WaterSubmitters tab keeps its own order. Nothing else changed.
 -->
 <html lang="en">
 <head>
@@ -469,8 +472,8 @@ const AUTH_KEY = 'cmc_water_auth';
 const SUBMITTER_KEY = 'cmc_water_submitter';
 const CUSTOM_NAMES_KEY = 'cmc_water_custom_names';
 const DEFAULT_NAMES = ['Director', 'Simon Turner', 'Ian Morrison'];
-const PAGE_BUILD = '1.03';
-const PAGE_DATE = '22 Dec 2026, 16:00';
+const PAGE_BUILD = '1.04';
+const PAGE_DATE = '22 Dec 2026, 16:05';
 const REMEMBER_KEY = 'cmc_water_remember';   // Build 1.00: set only from the Home Screen shortcut
 
 // 14 properties never change. Baked in for instant render. Meter numbers from ResidentMap.
@@ -794,7 +797,9 @@ function addNewSubmitter(selectId, after) {
 }
 
 function setupSubmitterDropdowns() {
-  const allNames = getAllNames();
+  const allNames = getAllNames().sort(function(a, b) {   // Build 1.04: A to Z
+    return a.localeCompare(b, 'en', { sensitivity: 'base' });
+  });
   ['submitterSelectBottom', 'oneOffSubmitter'].forEach(function(id) {
     const sel = document.getElementById(id);
     if (!sel) return;
