@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.30 -- 23 Dec 2026, 18:13
+<!-- CMC The Courtyard -- admin.html -- Build 1.31 -- 23 Dec 2026, 18:35
+     Build 1.31: Resident Map -- the title, Reload and Save stay in view while the
+     page scrolls (screens wider than 768px, as on the SIP panels), and "You have
+     unsaved changes" shows beside them until the changes are saved or reloaded.
+     No code.gs or residentmap.html change.
      Build 1.30: Resident Map -- all the ResidentMap columns (needs code.gs Build
      1.33). Tenant and For Sale are changed in the row. Each TPO and each General
      Info note is written once, with a tick box for every property it applies to.
@@ -319,6 +323,9 @@
   .res-table tr.row-changed td { background:rgba(122,92,62,0.06); }
   .res-table tr.row-changed .addr-cell::after { content:' ●'; color:var(--accent2); font-size:0.65rem; vertical-align:middle; }
   /* Build 1.30: Resident Map -- all columns, and the TPO / General Info cards */
+  .resm-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:0.6rem; padding:0.6rem 0; gap:0.75rem; flex-wrap:wrap; background:var(--cream); }   /* Build 1.31 */
+  #resUnsaved { background:#fff3cd; border:1px solid #f0c040; border-radius:6px; padding:0.35rem 0.75rem; font-size:0.8rem; font-weight:600; color:#7a5c00; }
+  #resUnsaved[hidden] { display:none; }
   .resm-table { min-width:900px; }
   .res-table.resm-table th:nth-child(1){width:14%;} .res-table.resm-table th:nth-child(2){width:19%;} .res-table.resm-table th:nth-child(3){width:17%;}
   .resm-table th:nth-child(4){width:10%;} .resm-table th:nth-child(5){width:11%;} .resm-table th:nth-child(6){width:21%;} .resm-table th:nth-child(7){width:8%;}
@@ -1524,13 +1531,14 @@
         </div>
       </div>
       <div class="admin-panel" id="panel-residents">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.4rem;gap:0.75rem;flex-wrap:wrap;">
+        <div class="sip-pin-group resm-bar"><!-- Build 1.31: stays in view while the page scrolls -->
           <div>
             <div class="panel-title">Resident Map</div>
             <div class="panel-desc" style="margin-bottom:0;">Leave Tenant blank for owner-occupied. Owner comes from the Resident Directory.</div>
           </div>
-          <div style="display:flex;align-items:center;gap:0.6rem;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
             <span id="resErrMsg"></span>
+            <span id="resUnsaved" role="status" hidden>You have unsaved changes</span>
             <button class="abtn abtn-muted" id="reloadBtn">&#8635; Reload</button>
             <button class="abtn abtn-primary" id="resSaveBtn">&#128190; Save to Sheet</button>
           </div>
@@ -4314,8 +4322,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.30';
-var PAGE_DATE  = '23 Dec 2026, 18:13';
+var PAGE_BUILD = '1.31';
+var PAGE_DATE  = '23 Dec 2026, 18:35';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -4670,7 +4678,7 @@ function bfSave() {
 function sipPinUpdate() {
   var content = document.querySelector('.admin-content');
   var active = document.querySelector('.admin-panel.active');
-  var on = !!(active && /^panel-sip(qa|briefing|sales)$/.test(active.id));
+  var on = !!(active && /^panel-(sip(qa|briefing|sales)|residents)$/.test(active.id));
   if (content) content.classList.toggle('sip-pin', on);
   var hd = document.querySelector('.admin-header');
   var hh = hd ? hd.offsetHeight : 0;
@@ -5081,6 +5089,7 @@ function updateResSaveBtn() {
   var changed = editDraft.filter(function(r, i){ return !!resmDiff(i); }).length;   // Build 1.30
   var saveBtn = document.getElementById('resSaveBtn');
   if (!saveBtn) return;
+  document.getElementById('resUnsaved').hidden = !hasUnsavedResidentEdits();   // Build 1.31
   if (changed > 0) {
     saveBtn.textContent = '\uD83D\uDCBE Save ' + changed + ' Change' + (changed !== 1 ? 's' : '');
   } else {
