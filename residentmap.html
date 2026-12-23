@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- residentmap.html -- Build 1.01 -- 18 Nov 2026, 12:28
+<!-- CMC The Courtyard -- residentmap.html -- Build 1.02 -- 23 Dec 2026, 18:13
+     Build 1.02: Extra Info shows every General Info column (G to M) under the
+     heading in G1, one per line, left to right. Blank ones are skipped. Before
+     this, H to M were left out because they have no heading of their own.
      Build 1.01: first build to carry a number on this page (shown when the
      mouse rests on the header logo). For Sale now comes from the tick box in
      the ResidentMap tab's "For Sale" column (found by its heading, currently
@@ -268,7 +271,7 @@
     font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
     font-size: 0.62rem; color: var(--stone); flex-shrink: 0;
   }
-  .legend-extra-value { color: var(--dark); font-size: 0.72rem; }
+  .legend-extra-value { color: var(--dark); font-size: 0.72rem; white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
 
   .map-key {
     position: absolute;
@@ -513,8 +516,8 @@
 /* Build number and date -- shown when the mouse rests on the header logo, so
    you can tell at a glance whether the browser has picked up the latest version. */
 var PAGE_FILE  = 'residentmap.html';
-var PAGE_BUILD = '1.01';
-var PAGE_DATE  = '18 Nov 2026, 12:28';
+var PAGE_BUILD = '1.02';
+var PAGE_DATE  = '23 Dec 2026, 18:13';
 (function() {
   var logo = document.getElementById('headerLogo');
   if (logo) logo.title = PAGE_FILE + ' \u00b7 Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -657,13 +660,14 @@ function buildExtraInfoRows(r) {
   const items = [];
   if (r.propertyOwnership) items.push({ label: 'Ownership', value: r.propertyOwnership });
   if (r.waterMeter) items.push({ label: 'Water Meter', value: r.waterMeter });
-  // Columns F–M: label comes live from row 1 of the sheet; skipped entirely if the cell is blank
-  (r.extraCols || []).forEach((value, i) => {
-    if (!value) return;
-    const label = (extraHeaders[i] || '').trim();
-    if (!label) return;
-    items.push({ label: label, value: value });
-  });
+  // Column F (TPO): label comes live from row 1 of the sheet; skipped entirely if the cell is blank
+  const extra = r.extraCols || [];
+  const tpoLabel = (extraHeaders[0] || '').trim();
+  if (extra[0] && tpoLabel) items.push({ label: tpoLabel, value: extra[0] });
+  // Build 1.02: columns G–M are all General Info, under the heading in G1, one per line
+  const notesLabel = (extraHeaders[1] || '').trim();
+  const notes = extra.slice(1).filter(v => v);
+  if (notes.length && notesLabel) items.push({ label: notesLabel, value: notes.join('\n') });
   if (!items.length) return '';
   return items.map(item =>
     `<div class="legend-extra-row"><span class="legend-extra-label">${item.label}:</span><span class="legend-extra-value">${escHtml(item.value)}</span></div>`

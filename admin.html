@@ -1,5 +1,10 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- admin.html -- Build 1.29 -- 22 Dec 2026, 16:35
+<!-- CMC The Courtyard -- admin.html -- Build 1.30 -- 23 Dec 2026, 18:13
+     Build 1.30: Resident Map -- all the ResidentMap columns (needs code.gs Build
+     1.33). Tenant and For Sale are changed in the row. Each TPO and each General
+     Info note is written once, with a tick box for every property it applies to.
+     Owner, Property Ownership and Water Meter are read-only. All changed
+     properties save in one go, and only the details that changed are written.
      Build 1.29: Email Reference wording only -- "(CMC cannot accept cash or
      cheques)" instead of "cheque or cash", matching code.gs Build 1.32.
      Nothing else changed.
@@ -313,6 +318,23 @@
   .res-table tr:last-child td { border-bottom:none; }
   .res-table tr.row-changed td { background:rgba(122,92,62,0.06); }
   .res-table tr.row-changed .addr-cell::after { content:' ●'; color:var(--accent2); font-size:0.65rem; vertical-align:middle; }
+  /* Build 1.30: Resident Map -- all columns, and the TPO / General Info cards */
+  .resm-table { min-width:900px; }
+  .res-table.resm-table th:nth-child(1){width:14%;} .res-table.resm-table th:nth-child(2){width:19%;} .res-table.resm-table th:nth-child(3){width:17%;}
+  .resm-table th:nth-child(4){width:10%;} .resm-table th:nth-child(5){width:11%;} .resm-table th:nth-child(6){width:21%;} .resm-table th:nth-child(7){width:8%;}
+  .res-table.resm-table th { font-size:0.72rem; }
+  .res-table.resm-table th:nth-child(7), .resm-table td:nth-child(7) { text-align:center; }
+  .resm-info { white-space:pre-line; overflow-wrap:anywhere; }
+  .resm-table input[type=text], .resm-card input[type=text] { width:100%; box-sizing:border-box; font-family:Arial,sans-serif; font-size:0.82rem; padding:0.4rem 0.55rem; border:1px solid rgba(122,92,62,0.28); border-radius:5px; background:#fff; color:var(--dark); }
+  .resm-table input[type=text]:focus, .resm-card input[type=text]:focus { outline:none; border-color:var(--accent2); }
+  .resm-table input[type=checkbox], .resm-card input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); cursor:pointer; margin:0; }
+  .resm-head { display:flex; align-items:center; justify-content:space-between; gap:0.75rem; margin:1.6rem 0 0.6rem; }
+  .resm-card { background:#fff; border:1px solid rgba(184,173,158,0.4); border-radius:8px; padding:0.8rem 0.9rem; margin-bottom:0.7rem; }
+  .resm-ticks { display:flex; flex-wrap:wrap; gap:0.5rem 1rem; margin:0.7rem 0; }
+  .resm-ticks label { display:inline-flex; align-items:center; gap:0.35rem; font-size:0.82rem; color:var(--dark); cursor:pointer; min-width:2.6rem; }
+  .resm-foot { display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem; }
+  .resm-count { font-size:0.75rem; color:var(--mid); margin-right:auto; }
+  .resm-count.warn { color:#b05050; }
   tr.mnt-row-dirty td { background:rgba(196,149,106,0.08) !important; }
   tr.mnt-row-dirty td:first-child { border-left:3px solid var(--accent2); }
   .bh-main-row:hover .bh-arrow { opacity:1 !important; }
@@ -1505,7 +1527,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.4rem;gap:0.75rem;flex-wrap:wrap;">
           <div>
             <div class="panel-title">Resident Map</div>
-            <div class="panel-desc" style="margin-bottom:0;">Update owner and tenant names. Address is fixed. Leave Tenant blank for owner-occupied.</div>
+            <div class="panel-desc" style="margin-bottom:0;">Leave Tenant blank for owner-occupied. Owner comes from the Resident Directory.</div>
           </div>
           <div style="display:flex;align-items:center;gap:0.6rem;flex-shrink:0;">
             <span id="resErrMsg"></span>
@@ -4292,8 +4314,8 @@ If you wish to discuss this further, please contact [Actioner name] directly. A 
    the header, so you can tell at a glance whether the browser has picked up the
    latest version. */
 var PAGE_FILE  = 'admin.html';
-var PAGE_BUILD = '1.29';
-var PAGE_DATE  = '22 Dec 2026, 16:35';
+var PAGE_BUILD = '1.30';
+var PAGE_DATE  = '23 Dec 2026, 18:13';
 (function() {
   var logo = document.querySelector('.admin-logo');
   if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -4307,6 +4329,7 @@ var portalPassword = null;
 var sipPassword = null;
 var residents = [], editDraft = [];
 var cepIdx = null, cepField = null;
+var resmInfo = { ready:false, tpoLabel:'TPO', notesLabel:'General Info' }, resmTpos = [], resmNotes = [];   // Build 1.30
 var lockInterval = null, lockDeadline = 0;
 var toastTimer = null;
 var lockWarningShown = false;
@@ -4784,6 +4807,10 @@ function loadResidents() {
     var mapData = results[0];
     var resData = results[1];
     var residentRows = resData.rows || [];
+    var mapRows = mapData.residents || mapData.rows || [];
+    // Build 1.30: the extra columns only come from code.gs Build 1.33 or later
+    resmInfo = { ready: mapRows.length > 0 && mapRows.every(function(r){ return Array.isArray(r.notes); }),
+                 tpoLabel: mapData.tpoLabel || 'TPO', notesLabel: mapData.notesLabel || 'General Info' };
     residents = (mapData.residents || mapData.rows || []).map(function(r) {
       return Object.assign({}, r, { owner: buildOwnerName(r.address, residentRows) });
     });
@@ -4797,73 +4824,228 @@ function loadResidents() {
   });
 }
 
-function reloadResidents() { editDraft = []; loadResidents(); resetAutoLock(); }
+function reloadResidents() { document.getElementById('resErrMsg').textContent = ''; editDraft = []; loadResidents(); resetAutoLock(); }
 
 function escHtml(s) {
   return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// ── Build 1.30: Resident Map panel ──────────────────────────────────────────
+// editDraft holds each property as it will be saved. resmTpos and resmNotes hold
+// each different TPO / note once: { v: wording, p: [true/false per property] }.
+var RESM_MAX_NOTES = 7;   // columns G to M
+
+function resmClean(notes) { return (notes || []).filter(function(v){ return v; }); }
+
+// The details of property i that differ from what was loaded, or null if none do
+function resmDiff(i) {
+  var r = editDraft[i], o = residents[i], d = {}, any = false;
+  if (!r || !o) return null;
+  if ((r.tenant || '').trim() !== (o.tenant || '').toString().trim()) { d.tenant = (r.tenant || '').trim(); any = true; }
+  if (!resmInfo.ready) return any ? d : null;
+  if (r.tpo !== o.tpo) { d.tpo = r.tpo; any = true; }
+  if (!!r.forSale !== !!o.forSale) { d.forSale = !!r.forSale; any = true; }
+  if (JSON.stringify(resmClean(r.notes)) !== JSON.stringify(resmClean(o.notes))) { d.notes = resmClean(r.notes); any = true; }
+  return any ? d : null;
+}
+
+// Works out the cards from the properties: each different TPO and note, once
+function resmBuildCards() {
+  function add(list, v, i) {
+    if (!v) return;
+    var c = list.filter(function(x){ return x.v === v; })[0];
+    if (!c) { c = { v: v, p: editDraft.map(function(){ return false; }) }; list.push(c); }
+    c.p[i] = true;
+  }
+  resmTpos = []; resmNotes = [];
+  editDraft.forEach(function(r, i) { add(resmTpos, r.tpo, i); });
+  for (var n = 0; n < RESM_MAX_NOTES; n++) editDraft.forEach(function(r, i) { add(resmNotes, (r.notes || [])[n], i); });
+}
+
+// Puts the cards' ticks and wording back onto property i, and refreshes its row
+function resmApply(kind, i) {
+  var r = editDraft[i], seen = [];
+  (kind === 'tpo' ? resmTpos : resmNotes).forEach(function(c) {
+    var v = c.v.trim();
+    if (c.p[i] && v && seen.indexOf(v) === -1) seen.push(v);
+  });
+  if (kind === 'tpo') r.tpo = seen[0] || ''; else r.notes = seen;
+  resmRefreshRow(i);
+}
+
+function resmInfoText(r) { return [r.tpo].concat(r.notes || []).filter(function(v){ return v; }).join('\n'); }
+
+function resmRefreshRow(i) {
+  var info = document.getElementById('rmi_' + i);
+  if (info) info.textContent = resmInfoText(editDraft[i]) || '\u2013';
+  var row = document.getElementById('row_' + i);
+  if (row) row.classList.toggle('row-changed', !!resmDiff(i));
+  updateResSaveBtn();
+  resetAutoLock();
+}
+
+function resmPropNo(r) { var m = (r.address || '').match(/\d+/); return m ? m[0] : r.address; }
+
 function renderTable() {
   var wrap = document.getElementById('residentsTableWrap');
-  if (!editDraft.length) { wrap.innerHTML = '<div class="state-msg">No residents found.</div>'; return; }
+  if (!editDraft.length) { wrap.innerHTML = '<div class="state-msg">No residents found.</div>'; updateResSaveBtn(); return; }
+  var full = resmInfo.ready;
   var rows = editDraft.map(function(r, i) {
-    var ownerTxt = r.owner ? escHtml(r.owner) : '<span class="edit-cell-empty" style="font-style:italic;color:#aaa;">No residents found</span>';
-    var tenantBtn = r.tenant ? escHtml(r.tenant) : '<span class="edit-cell-empty">Tenant / blank</span>';
+    var ownerTxt = r.owner ? escHtml(r.owner) : '<span class="edit-cell-empty">No residents found</span>';
     return '<tr id="row_' + i + '">' +
       '<td class="addr-cell">' + escHtml(r.address) + '</td>' +
-      '<td style="padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--dark);">' + ownerTxt + '</td>' +
-      '<td><button class="edit-cell-btn" id="et_' + i + '">' + tenantBtn + '</button></td>' +
+      '<td>' + ownerTxt + '</td>' +
+      '<td><input type="text" id="rmt_' + i + '" value="' + escHtml(String(r.tenant || '')) + '" placeholder="Owner-occupied" aria-label="Tenant, ' + escHtml(r.address) + '"></td>' +
+      (full ? '<td>' + (escHtml(r.ownership) || '\u2013') + '</td>' +
+      '<td>' + (escHtml(r.waterMeter) || '\u2013') + '</td>' +
+      '<td class="resm-info" id="rmi_' + i + '">' + (escHtml(resmInfoText(r)) || '\u2013') + '</td>' +
+      '<td><input type="checkbox" id="rms_' + i + '"' + (r.forSale ? ' checked' : '') + ' aria-label="For Sale, ' + escHtml(r.address) + '"></td>' : '') +
       '</tr>';
   }).join('');
-  wrap.innerHTML = '<div style="overflow-x:auto"><table class="res-table">' +
-    '<thead><tr><th>Address</th><th>Owner <span style="font-weight:400;font-size:0.65rem;color:var(--stone);text-transform:none;letter-spacing:0;">(from Residents)</span></th><th>Tenant</th></tr></thead>' +
-    '<tbody>' + rows + '</tbody></table></div>';
+  wrap.innerHTML =
+    (full ? '' : '<div style="color:#b05050;font-size:0.82rem;margin-bottom:0.8rem;">The other columns need code.gs Build 1.33. Deploy it, then press Reload.</div>') +
+    '<div style="overflow-x:auto"><table class="res-table' + (full ? ' resm-table' : '') + '">' +
+    '<thead><tr><th>Address</th><th>Owner</th><th>Tenant</th>' +
+    (full ? '<th>Ownership</th><th>Water Meter</th><th>' + escHtml(resmInfo.tpoLabel) + ' / ' + escHtml(resmInfo.notesLabel) + '</th><th>For Sale</th>' : '') +
+    '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    (full ? '<div id="resmTpoWrap"></div><div id="resmNoteWrap"></div>' : '');
   editDraft.forEach(function(r, i) {
-    document.getElementById('et_' + i).addEventListener('click', function(){ openCep(i, 'tenant'); });
+    var t = document.getElementById('rmt_' + i);
+    t.addEventListener('input', function() {
+      // As before, the first letter of each word becomes a capital
+      var pos = t.selectionStart;
+      t.value = t.value.replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+      t.setSelectionRange(pos, pos);
+      editDraft[i].tenant = t.value;
+      resmRefreshRow(i);
+    });
+    var s = document.getElementById('rms_' + i);
+    if (s) s.addEventListener('change', function(){ editDraft[i].forSale = s.checked; resmRefreshRow(i); });
   });
+  if (full) { resmBuildCards(); resmRenderCards('tpo'); resmRenderCards('note'); }
+  updateResSaveBtn();
+}
+
+function resmRenderCards(kind) {
+  var isTpo = kind === 'tpo';
+  var list  = isTpo ? resmTpos : resmNotes;
+  var label = isTpo ? resmInfo.tpoLabel : resmInfo.notesLabel;
+  var wrap  = document.getElementById(isTpo ? 'resmTpoWrap' : 'resmNoteWrap');
+  wrap.innerHTML = '<div class="resm-head"><div class="panel-title" style="margin:0;">' + escHtml(label) + '</div>' +
+    '<button type="button" class="abtn abtn-muted" data-add>+ Add ' + (isTpo ? 'TPO' : 'note') + '</button></div>' +
+    (list.length ? '' : '<div style="font-size:0.82rem;color:var(--mid);">None yet.</div>');
+  wrap.querySelector('[data-add]').addEventListener('click', function() {
+    list.push({ v: '', p: editDraft.map(function(){ return false; }), isNew: true });
+    resmRenderCards(kind);
+    var boxes = wrap.querySelectorAll('.resm-card input[type=text]');
+    boxes[boxes.length - 1].focus();
+    updateResSaveBtn();
+  });
+  list.forEach(function(c) {
+    var el = document.createElement('div');
+    el.className = 'resm-card';
+    el.innerHTML = '<input type="text" aria-label="' + escHtml(label) + ' wording" placeholder="' + (isTpo ? 'Type the TPO reference' : 'Type the note') + '">' +
+      '<div class="resm-ticks">' + editDraft.map(function(r, i) {
+        return '<label title="' + escHtml(r.address) + '"><input type="checkbox" data-i="' + i + '" aria-label="' + escHtml(r.address) + '"' + (c.p[i] ? ' checked' : '') + '>' + escHtml(resmPropNo(r)) + '</label>';
+      }).join('') + '</div>' +
+      '<div class="resm-foot"><span class="resm-count"></span>' +
+      '<button type="button" class="abtn abtn-muted" data-all>All</button>' +
+      '<button type="button" class="abtn abtn-muted" data-none>None</button>' +
+      '<button type="button" class="abtn abtn-danger" data-del>Delete ' + (isTpo ? 'TPO' : 'note') + '</button></div>';
+    wrap.appendChild(el);
+    var box = el.querySelector('input[type=text]'), ticks = el.querySelectorAll('[data-i]'), count = el.querySelector('.resm-count');
+    box.value = c.v;
+    function showCount() {
+      var n = c.p.filter(Boolean).length;
+      count.textContent = n ? 'On ' + n + ' propert' + (n === 1 ? 'y' : 'ies') : 'Not on any property, so it won\u2019t be kept when you save';
+      count.classList.toggle('warn', !n);
+    }
+    // Ticks or unticks one property; false if it already has seven notes
+    function setTick(i, on) {
+      if (c.p[i] === on) return true;
+      if (on && !isTpo && list.filter(function(x){ return x.p[i]; }).length >= RESM_MAX_NOTES) return false;
+      c.p[i] = on;
+      if (on && isTpo) list.forEach(function(x){ if (x !== c) x.p[i] = false; });   // one TPO per property
+      resmApply(kind, i);
+      return true;
+    }
+    function setMany(idxs, on) {
+      var full = idxs.filter(function(i){ return !setTick(i, on); }).map(function(i){ return resmPropNo(editDraft[i]); });
+      ticks.forEach(function(t, i){ t.checked = c.p[i]; });
+      if (on && isTpo && list.length > 1) resmRenderCards(kind); else showCount();
+      updateResSaveBtn();
+      if (full.length) showToast('No. ' + full.join(', ') + ' already ha' + (full.length > 1 ? 've' : 's') + ' ' + RESM_MAX_NOTES + ' notes', 'error');
+    }
+    box.addEventListener('input', function() {
+      c.v = box.value;
+      c.p.forEach(function(on, i){ if (on) resmApply(kind, i); });
+      updateResSaveBtn();
+      resetAutoLock();
+    });
+    ticks.forEach(function(t, i){ t.addEventListener('change', function(){ setMany([i], t.checked); }); });
+    var everyone = editDraft.map(function(r, i){ return i; });
+    el.querySelector('[data-all]').addEventListener('click', function(){ setMany(everyone, true); });
+    el.querySelector('[data-none]').addEventListener('click', function(){ setMany(everyone, false); });
+    el.querySelector('[data-del]').addEventListener('click', function() {
+      list.splice(list.indexOf(c), 1);
+      c.p.forEach(function(on, i){ if (on) resmApply(kind, i); });
+      resmRenderCards(kind);
+      updateResSaveBtn();
+    });
+    showCount();
+  });
+}
+
+// A card that would be lost or saved empty: ticked with no wording, or new wording with no ticks
+function resmCardProblem() {
+  var msg = '';
+  [[resmTpos, 'TPO'], [resmNotes, 'note']].forEach(function(k) {
+    k[0].forEach(function(c) {
+      var on = c.p.some(Boolean), txt = c.v.trim();
+      if (on && !txt) msg = msg || 'A ' + k[1] + ' is ticked but has no wording. Type it, or press Delete ' + k[1] + '.';
+      if (c.isNew && txt && !on) msg = msg || 'The ' + k[1] + ' \u201c' + txt + '\u201d isn\u2019t ticked for any property. Tick one, or press Delete ' + k[1] + '.';
+    });
+  });
+  return msg;
 }
 
 function saveResidents() {
   var btn = document.getElementById('resSaveBtn');
   var errEl = document.getElementById('resErrMsg');
   errEl.textContent = '';
-  var changed = editDraft.filter(function(r, i){ var o = residents[i]; return !o || r.tenant !== o.tenant; });
+  var problem = resmCardProblem();
+  if (problem) { errEl.textContent = problem; showToast('Not saved yet', 'error'); return; }
+  var changed = [];
+  editDraft.forEach(function(r, i){ var d = resmDiff(i); if (d) { d.address = r.address; changed.push(d); } });
   if (!changed.length) { showToast('No changes to save', 'success'); return; }
-  btn.textContent = 'Saving 1 of ' + changed.length;
+  if (!resmInfo.ready) { errEl.textContent = 'Saving needs code.gs Build 1.33.'; return; }
+  btn.textContent = 'Saving...';
   btn.disabled = true;
   var resPanel = document.getElementById('panel-residents');
-  adminLockForm(resPanel, true);   // Build 1.15: no tenant can be changed while the rows save
-  var saved = 0;
-  function saveNext() {
-    if (saved >= changed.length) {
-      residents = editDraft.map(function(r){ return Object.assign({}, r); });
-      document.querySelectorAll('.res-table tr.row-changed').forEach(function(tr){ tr.classList.remove('row-changed'); });
-      showToast(saved + ' row' + (saved !== 1 ? 's' : '') + ' saved', 'success');
-      adminLockForm(resPanel, false);   // Build 1.15
-      btn.textContent = 'Save to Sheet'; btn.disabled = false;
-      resetAutoLock(); return;
-    }
-    var r = changed[saved];
-    fetch(SCRIPT_URL, {
-      method: 'POST', redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'updateResidentMap', address: r.address, owner: r.owner, tenant: r.tenant })
-    })
-    .then(function(res){ return res.json(); })
-    .then(function(d){
-      if (d.status !== 'ok') throw new Error('Row "' + r.address + '": ' + d.message);
-      saved++;
-      btn.textContent = 'Saving ' + Math.min(saved + 1, changed.length) + ' of ' + changed.length;
-      saveNext();
-    })
-    .catch(function(e){
-      errEl.textContent = 'Save failed: ' + e.message;
-      showToast('Save failed', 'error');
-      adminLockForm(resPanel, false);   // Build 1.15
-      btn.textContent = 'Save to Sheet'; btn.disabled = false;
-    });
-  }
-  saveNext();
+  adminLockForm(resPanel, true);   // Build 1.15: nothing can be changed while it saves
+  fetch(SCRIPT_URL, {
+    method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'saveResidentMapRows', rows: changed })
+  })
+  .then(function(res){ return res.json(); })
+  .then(function(d) {
+    if (d.status !== 'ok') throw new Error(d.message || 'Unknown error');
+    editDraft.forEach(function(r){ r.tenant = (r.tenant || '').trim(); });
+    residents = editDraft.map(function(r){ return Object.assign({}, r); });
+    adminLockForm(resPanel, false);
+    btn.disabled = false;
+    renderTable();
+    showToast(changed.length + ' propert' + (changed.length !== 1 ? 'ies' : 'y') + ' saved', 'success');
+    resetAutoLock();
+  })
+  .catch(function(e) {
+    errEl.textContent = 'Save failed: ' + e.message;
+    showToast('Save failed', 'error');
+    adminLockForm(resPanel, false);
+    btn.disabled = false;
+    updateResSaveBtn();
+  });
 }
 
 function openCep(idx, field) {
@@ -4896,7 +5078,7 @@ function closeCep(save) {
 }
 
 function updateResSaveBtn() {
-  var changed = editDraft.filter(function(r, i){ var o = residents[i]; return !o || r.owner !== o.owner || r.tenant !== o.tenant; }).length;
+  var changed = editDraft.filter(function(r, i){ return !!resmDiff(i); }).length;   // Build 1.30
   var saveBtn = document.getElementById('resSaveBtn');
   if (!saveBtn) return;
   if (changed > 0) {
@@ -6585,10 +6767,8 @@ function clearSipwFields() {
 }
 function hasUnsavedResidentEdits() {
   if (!residents.length || !editDraft.length) return false;
-  return editDraft.some(function(r, i) {
-    var o = residents[i];
-    return !o || r.owner !== o.owner || r.tenant !== o.tenant;
-  });
+  // Build 1.30: any changed detail, or a new note / TPO typed but not ticked yet
+  return editDraft.some(function(r, i) { return !!resmDiff(i); }) || (resmInfo.ready && !!resmCardProblem());
 }
 window.addEventListener('beforeunload', function(e) {
   if (hasUnsavedResidentEdits() || nbDirty || uiDirty || hasPwChanges() || hasSpwChanges() || hasSipwChanges()) {
