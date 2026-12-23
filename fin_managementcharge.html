@@ -1,5 +1,15 @@
 <!DOCTYPE html>
-<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.04 -- 14 Dec 2026, 17:44
+<!-- CMC The Courtyard -- fin_managementcharge.html -- Build 1.05 -- 23 Dec 2026, 15:00
+     Build 1.05: Budget vs Actual Summary -- Management Charge allows for forward
+     credits (cmccredits). The cash line stays exactly as banked ("cash received in
+     2027"), then one line per kind of credit: "+ Paid in 2026 in advance for 2027"
+     / "+ Credited in from earlier years" (money banked in an earlier year for this
+     year) and "- Paid in 2026 in advance for 2027" / "- Credited forward to later
+     years" (money banked this year for a later year), with the property numbers.
+     "Management Charge for 2027 -- cash received, adjusted for credits" is compared
+     with the budget, and the Management total, Total Income and surplus use it. A
+     short note explains it. Waivers (Source Year 0) aren't money and aren't
+     included. Budget-only view, Income & Expenditure, cmcfinances: unchanged.
      Build 1.04: Income & Expenditure Summary and Budget vs Actual Summary --
      in the Reserve Movements (non-operating) section, each line now has a
      short note showing when the money was moved, e.g. "Moved on 05/05/2026".
@@ -1131,8 +1141,8 @@
   /* Build number and date -- shown when the mouse rests on the logo, so you can
      tell at a glance whether the browser has picked up the latest version. */
   var PAGE_FILE  = 'fin_managementcharge.html';
-  var PAGE_BUILD = '1.04';
-  var PAGE_DATE  = '14 Dec 2026, 17:44';
+  var PAGE_BUILD = '1.05';
+  var PAGE_DATE  = '23 Dec 2026, 15:00';
   (function() {
     var logo = document.querySelector('.header-brand img');
     if (logo) logo.title = PAGE_FILE + ' · Build ' + PAGE_BUILD + '\n' + PAGE_DATE;
@@ -5351,6 +5361,57 @@
     return map;
   }
 
+  /* Build 1.05: forward credits (cmccredits) that affect a year's Management
+   * Charge in Budget vs Actual. Money banked in an earlier year for this year
+   * comes IN (+); money banked this year for a later year goes OUT (-).
+   * A credit recorded before its target year began, from the year just before,
+   * is a payment in advance; any other is a credit carried from another year.
+   * Waivers (sourceYear 0) are not money and are left out.
+   * Returns { lines: [{ label, sub, amount }], net }. */
+  function bvaMcCreditAdjust(year) {
+    var out = { lines: [], net: 0 };
+    if (!creditsData || !creditsData.length) return out;
+    var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function no(addr) { return 'No. ' + String(addr || '').replace(' The Courtyard', '').trim(); }
+    function day(d) { var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? (parseInt(m[3], 10) + ' ' + MON[parseInt(m[2], 10) - 1] + ' ' + m[1]) : ''; }
+    function isAdvance(c) {
+      var y = parseInt(String(c.date || '').slice(0, 4), 10);
+      return c.sourceYear === c.targetYear - 1 && y > 0 && y < c.targetYear;
+    }
+    var groups = {}, order = [];   // key -> { label, byProp: { 'No. 6': [..] }, props: [], amount }
+    function add(key, label, prop, detail, amt) {
+      if (!groups[key]) { groups[key] = { label: label, byProp: {}, props: [], amount: 0 }; order.push(key); }
+      var g = groups[key];
+      if (!g.byProp[prop]) { g.byProp[prop] = []; g.props.push(prop); }
+      if (detail) g.byProp[prop].push(detail);
+      g.amount += amt;
+    }
+    creditsData.forEach(function(c) {
+      if (!(c.sourceYear > 0) || !(c.amount > 0) || c.sourceYear === c.targetYear) return;
+      if (c.targetYear === year) {
+        if (isAdvance(c)) add('inAdv' + c.sourceYear, '+ Paid in ' + c.sourceYear + ' in advance for ' + year, no(c.address), day(c.date), c.amount);
+        else add('inCr', '+ Credited in from ' + (c.sourceYear < year ? 'earlier' : 'later') + ' years', no(c.address), fmt(c.amount) + ' from ' + c.sourceYear, c.amount);
+      } else if (c.sourceYear === year) {
+        if (isAdvance(c)) add('outAdv' + c.targetYear, '\u2212 Paid in ' + year + ' in advance for ' + c.targetYear, no(c.address), day(c.date), -c.amount);
+        else add('outCr', '\u2212 Credited forward to ' + (c.targetYear > year ? 'later' : 'earlier') + ' years', no(c.address), fmt(c.amount) + ' to ' + c.targetYear, -c.amount);
+      }
+    });
+    order.forEach(function(k) {
+      var g = groups[k];
+      var adv = k.indexOf('Adv') !== -1;
+      // e.g. "No. 6, 23 Dec 2026"  or  "No. 13: £480.00 from 2025, £240.00 from 2024"
+      var sub = g.props.map(function(pn) {
+        var d = g.byProp[pn];
+        return d.length ? pn + (adv ? ', ' : ': ') + d.join(', ') : pn;
+      }).join('; ');
+      g.amount = Math.round(g.amount * 100) / 100;
+      out.lines.push({ label: g.label, sub: sub, amount: g.amount });
+      out.net += g.amount;
+    });
+    out.net = Math.round(out.net * 100) / 100;
+    return out;
+  }
+
   function bvaGetBudgetForYear(year) {
     var map = {};
     if (!bvaData || !bvaData.budget) return map;
@@ -5602,6 +5663,9 @@
 
     var budgetMap = bvaGetBudgetForYear(bvaReportYear);
     var actualMap = bvaGetActualForYear(bvaReportYear);
+    // Build 1.05: forward credits for the Management Charge (not in budget-only view)
+    var bvaMcAdj = bvaHideActuals ? { lines: [], net: 0 } : bvaMcCreditAdjust(bvaReportYear);
+    var BVA_MC_CAT = 'I-Management Charge';
     var now = new Date();
     var generated = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
       + ' at ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -5645,6 +5709,7 @@
         gCats.forEach(function(cat) {
           gBudget += budgetMap[cat] || 0;
           gActual += actualMap[cat] || 0;
+          if (!isExp && cat === BVA_MC_CAT) gActual += bvaMcAdj.net;   // Build 1.05
         });
         if (gBudget === 0 && gActual === 0) return;
         if (bvaHideActuals && gBudget === 0) return;
@@ -5700,6 +5765,27 @@
             perUnitSuffix = ' <span style="color:#9e8e7e;font-size:16px;">· ' + perUnitFmt + ' · ' + pu.label + '</span>';
           }
 
+          // Build 1.05: Management Charge with forward credits -- cash line, credit lines, adjusted line
+          if (!isExp && cat === BVA_MC_CAT && bvaMcAdj.lines.length) {
+            var bvaSubSty = 'color:#9e8e7e;font-size:13px;font-weight:400;font-style:normal;';
+            html += '<div class="bva-item-row">';
+            html += '<span class="bva-item-name">' + name + ' <span style="' + bvaSubSty + '">cash received in ' + bvaReportYear + '</span></span>';
+            html += '<div class="bva-item-cols"><div class="bva-icol bva-budget-val">' + (bAmt ? bvaFmt(bAmt) : '—') + '</div>';
+            html += '<div class="bva-icol" style="color:#6b5f52;">' + (aAmt ? bvaFmt(aAmt) : '—') + '</div><div class="bva-icol"></div></div></div>';
+            bvaMcAdj.lines.forEach(function(l) {
+              html += '<div class="bva-item-row" style="background:#fbf8f2;">';
+              html += '<span class="bva-item-name" style="font-size:15px;color:#7a5c3e;font-style:italic;padding-left:1.2rem;">' + l.label + ' <span style="' + bvaSubSty + '">' + l.sub + '</span></span>';
+              html += '<div class="bva-item-cols"><div class="bva-icol bva-budget-val">—</div>';
+              html += '<div class="bva-icol" style="color:#6b5f52;">' + (l.amount >= 0 ? '+' : '\u2212') + bvaFmt(Math.abs(l.amount)) + '</div><div class="bva-icol"></div></div></div>';
+            });
+            var bvaAdjAmt = Math.round((aAmt + bvaMcAdj.net) * 100) / 100;
+            html += '<div class="bva-item-row" style="border-top:1px dashed #d8cdbd;">';
+            html += '<span class="bva-item-name" style="font-weight:700;">' + name + ' for ' + bvaReportYear + ' <span style="' + bvaSubSty + '">cash received, adjusted for credits</span></span>';
+            html += '<div class="bva-item-cols"><div class="bva-icol bva-budget-val">' + (bAmt ? bvaFmt(bAmt) : '—') + '</div>';
+            html += '<div class="bva-icol" style="color:#6b5f52;font-weight:700;">' + bvaFmt(bvaAdjAmt) + '</div>';
+            html += '<div class="bva-icol">' + bvaFmtVar(Math.round((bvaAdjAmt - bAmt) * 100) / 100, isExp) + '</div></div></div>';
+            return;
+          }
           html += '<div class="bva-item-row">';
           html += '<span class="bva-item-name">' + name + perUnitSuffix + '</span>';
           html += '<div class="bva-item-cols">';
@@ -5716,6 +5802,9 @@
         if (!bvaHideActuals) html += '<div class="bva-gcol" style="color:#6b5f52;font-weight:700;">' + (gActual ? bvaFmt(gActual) : '—') + '</div>';
         if (!bvaHideActuals) html += '<div class="bva-gcol">' + bvaFmtVar(gVar, isExp) + '</div>';
         html += '</div></div>';
+        if (!isExp && gCats.indexOf(BVA_MC_CAT) !== -1 && bvaMcAdj.lines.length) {   // Build 1.05
+          html += '<div style="font-size:13px;color:#8a7d6e;font-style:italic;padding:0.5rem 0.9rem 0.8rem;line-height:1.5;">Cash received is shown exactly as it reached the bank. Credit lines come from cmccredits and move advance payments and overpayments into the year they pay for. The Income &amp; Expenditure report is unchanged.</div>';
+        }
         html += '</div>'; // end items
 
       });
